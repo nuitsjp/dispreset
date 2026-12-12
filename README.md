@@ -4,11 +4,11 @@ Windows 11 のマルチディスプレイ構成に名前を付けて保存し、
 
 ## インストールと更新
 
-[GitHub Releases](https://github.com/nuitsjp/dispreset/releases/latest) の `DisPreset-Setup-x64.exe` を実行してください。ユーザー単位でインストールされ、スタートメニューから起動できます。
+[インストーラーをダウンロード](https://github.com/nuitsjp/dispreset/releases/latest/download/DisPreset-Setup-x64.exe)して実行してください。ユーザー単位でインストールされ、スタートメニューから起動できます。[リリース一覧](https://github.com/nuitsjp/dispreset/releases)からも入手できます。
 
 起動時と起動中の6時間ごとに新しい安定版を確認します。「更新して再起動」を選ぶと、インストーラーをダウンロードし、サイズと SHA-256 を照合したうえで更新します。「後で」を選ぶと同じ版は次の起動まで再通知しません。
 
-非公開の配布先にアクセスするには、閲覧権限のあるアカウントと、標準の場所にインストールした [GitHub CLI](https://cli.github.com/) が必要です。`gh auth login` でログインしてください。通信できない場合も画面構成の保存・切り替えは使えます。
+更新の確認と取得に GitHub アカウントは不要です。通信できない場合も画面構成の保存・切り替えは使えます。
 
 ## 使い方
 

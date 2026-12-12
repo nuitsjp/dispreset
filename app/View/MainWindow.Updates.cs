@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
@@ -47,7 +48,7 @@ public partial class MainWindow
                 }
             }
         }
-        catch (Exception error) when (IsUserError(error) || error is OperationCanceledException)
+        catch (Exception error) when (IsUpdateError(error))
         {
             // 通信できないときも作業を中断せず、次の定期確認で再試行する。
             System.Diagnostics.Trace.WriteLine(error.Message);
@@ -74,7 +75,7 @@ public partial class MainWindow
             _exit = true;
             Close();
         }
-        catch (Exception error) when (IsUserError(error) || error is OperationCanceledException)
+        catch (Exception error) when (IsUpdateError(error))
         {
             UpdateNotice.Text = $"DisPreset {_available.Version} を利用できます。";
             MessageBox.Show(this, $"更新できませんでした。\n{error.Message}", "DisPreset", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -85,6 +86,9 @@ public partial class MainWindow
             IsEnabled = true;
         }
     }
+
+    private static bool IsUpdateError(Exception error) =>
+        IsUserError(error) || error is HttpRequestException or OperationCanceledException;
 
     private void LaterClick(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
 }

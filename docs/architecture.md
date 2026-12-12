@@ -7,8 +7,7 @@ flowchart LR
   user["利用者"] --> app["DisPreset"]
   app <--> os["Windows のディスプレイ構成"]
   app <--> file["ユーザー別プリセットファイル"]
-  app --> gh["GitHub CLI"]
-  gh --> releases["GitHub Releases"]
+  app --> releases["GitHub Releases"]
   app --> installer["ユーザー単位のインストーラー"]
 ```
 

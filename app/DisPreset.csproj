@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net481</TargetFramework>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>DisPreset.ico</ApplicationIcon>
@@ -14,6 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="DisPreset.ico" />
+    <Reference Include="System.Net.Http" />
     <Reference Include="System.Runtime.Serialization" />
     <InternalsVisibleTo Include="DisPreset.UnitTests" />
     <InternalsVisibleTo Include="DisPreset.E2eTests" />
