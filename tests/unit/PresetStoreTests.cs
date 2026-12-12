@@ -97,6 +97,8 @@ public sealed class PresetStoreTests : IDisposable
         var reloaded = Assert.Single(Reload().Items);
         Assert.Equal(digit, reloaded.ShortcutDigit);
         Assert.Equal(registeredLabel, preset.ShortcutLabel);
+        Assert.Equal(registeredLabel, preset.ShortcutListLabel);
+        Assert.Equal($"数字 {digit} は使用不可", reloaded.ShortcutListLabel);
         Assert.Equal(registeredLabel + "（使用不可）", reloaded.ShortcutLabel);
         Assert.DoesNotContain("\"ShortcutRegistered\"", File.ReadAllText(FilePath), StringComparison.Ordinal);
     }

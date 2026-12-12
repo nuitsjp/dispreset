@@ -142,7 +142,7 @@
                             <TextBlock Margin="0,3,0,0"
                                        FontSize="12"
                                        Foreground="{StaticResource Blue}"
-                                       Text="{Binding ShortcutLabel}"
+                                       Text="{Binding ShortcutListLabel}"
                                        TextTrimming="CharacterEllipsis"
                                        ToolTip="{Binding ShortcutLabel}">
                               <TextBlock.Style>

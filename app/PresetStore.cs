@@ -16,6 +16,10 @@ public sealed class Preset
     [DataMember(EmitDefaultValue = false)] internal int? ShortcutDigit { get; init; }
     internal bool ShortcutRegistered { get; set; }
 
+    public string? ShortcutListLabel => ShortcutDigit is int digit && !ShortcutRegistered
+        ? $"数字 {digit} は使用不可"
+        : ShortcutLabel;
+
     public string? ShortcutLabel
     {
         get
