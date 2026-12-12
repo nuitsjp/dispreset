@@ -1,23 +1,35 @@
 # DisPreset
 
-Windows 向けの WPF アプリです。現在はテンプレートのノート管理サンプルが起動します。
+Windows 11 のマルチディスプレイ構成に名前を付けて保存し、メイン画面やタスクトレイから切り替える WPF アプリです。配置図で位置関係、縦横、メイン画面を確認できます。
+
+## 使い方
+
+1. Windows の「設定」→「システム」→「ディスプレイ」で、使いたい構成にします。
+2. `DisPreset.exe` を起動し、「現在の構成を保存」で名前を付けます。構成ごとに繰り返します。
+3. 左側でプリセットを選び、配置図を確認して「この構成を適用」を押します。タスクトレイのアイコンを右クリックし、名前を選んでも適用できます。
+4. 表示に問題がなければ **15 秒以内** に「変更を維持」を押します。時間切れ、確認画面を閉じる操作、「元に戻す」のいずれでも直前の構成に戻ります。
+
+「…」から名前の変更、現在の構成での上書き、削除ができます。ウィンドウを閉じるとタスクトレイに残ります。左クリックで再表示、右クリックの「終了」で終了します。
+
+## 動作環境と制限
+
+- Windows 11 x64、.NET Framework 4.8.1、ローカルの対話セッションを使用します。
+- 保存するのは有効な画面の組み合わせ、メイン画面、配置、解像度、向き、リフレッシュレート、拡張・複製です。保存時に有効だった画面は同じ端子に接続してください。保存した組み合わせにない画面は適用中は無効になります。
+- 拡大率は Windows の標準倍率を特定できる場合に扱います。非公開 API を使うため、将来の Windows での互換性は保証されません。カスタム拡大率は対象外です。
+- HDR は Windows 11 24H2 以降で HDR 専用 API が利用できる画面が対象です。「—」の項目は取得できないため、保存した構成からの変更を行いません。
+- 配置図の番号はアプリ内の一覧に対応します。Windows の「識別」の番号とは異なる場合があります。
+
+保存先は `%LOCALAPPDATA%\DisPreset\presets.json` です。インストーラーや管理者権限は不要です。
 
 ## 開発環境
 
-Windows x64 に .NET Framework 4.8.1 ランタイムと mise を用意し、リポジトリのルートで実行します。ビルド用の参照アセンブリは NuGet から取得します。
+Windows x64 に .NET Framework 4.8.1、.NET 10 SDK、Python 3、PowerShell 7.3 以降を用意し、リポジトリのルートで実行します。
 
 ```powershell
-mise trust
-mise run setup
-mise run dev
+dotnet run --project app
+pwsh -File scripts/verify.ps1
 ```
 
-`mise run dev` は開発用の SQLite データベース `dev-data/notes.db` を使います。データを保存せずに試す場合は `mise run dev:mock` で起動します。
+Visual Studio では `DisPreset.slnx` を開き、`app/DisPreset.csproj` をスタートアッププロジェクトに指定します。mise 利用時は `mise run dev`、`mise run verify`、`mise run package` も使えます。
 
-Visual Studio では `DisPreset.slnx` を開き、`app/DisPreset.csproj` をスタートアッププロジェクトに指定します。
-
-## 検証
-
-`mise run verify` で文書、書式、XAML、ビルド、単体・統合・画面操作テストをまとめて確認できます。
-
-[製品の仕様](docs/project.md) は `docs/` で管理します。[移植元の参照アプリ](reference/README.md) は `reference/` に保存しています。
+[プロジェクト定義と検証手順](docs/project.md) · [全体設計](docs/architecture.md) · [ライセンス](LICENSE)

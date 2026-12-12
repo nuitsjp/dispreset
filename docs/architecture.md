@@ -1,36 +1,25 @@
 # アーキテクチャ
 
-全体構造、共通方針、設計上の制約の正本です。具体的な処理は実現パターンの設計、保存形式は [データ設計](design/data.md)、仕様は [ユースケース一覧](project.md#usecases) から参照します。
-
 ## 1. システムコンテキスト
-
-外部の人物・システムと本システムの関係を1枚で示します（Person には主アクター名を指定）。
 
 ```mermaid
 flowchart LR
-  user["[Person] {{ACTOR}}"]
-  system["[System] DisPreset"]
-  external["[External] {{EXTERNAL_SYSTEM}}"]
-  user --> system --> external
+  user["利用者"] --> app["DisPreset"]
+  app <--> os["Windows のディスプレイ構成"]
+  app <--> file["ユーザー別プリセットファイル"]
 ```
 
 ## 2. コンテナ
 
-| コンテナ | 技術 | 責務 | リポジトリ内パス |
-| --- | --- | --- | --- |
-| {{CONTAINER}} | {{TECH}} | {{RESPONSIBILITY}} | {{PATH}} |
-
-全体の依存方向、状態の所有者と永続化の共通方針を記し、関係線ごとにモック切り替え境界（合成点）の有無と、公開境界（システム外から信頼できない入力を受ける入口）かどうかを記載し、公開境界には契約の正本を示します。単一コンテナ構成の場合は図を省略し、1文の記述で代替可能です。
+単一の .NET Framework 4.8.1 x64 プロセスで、WPF ウィンドウと Windows Forms の通知アイコンを同じ UI スレッドで扱う。ユーザー入力は [シナリオ](project.md#usecases)、ファイルは [保存形式](design/data.md)、Windows との境界は [表示構成の操作](design/UCP-1.md) に従って検証する。現在の表示設定は Windows から取得する。
 
 <a id="patterns"></a>
 ## 3. 実現パターン
 
-| 実現パターンの設計 | 適用条件・関与コンテナ |
-| --- | --- |
-| [UCP-1](design/UCP-1.md) | {{APPLICABILITY}} |
+[UCP-1. 表示構成の操作](design/UCP-1.md) を、構成の取得、プリセットの管理と適用に使用する。
 
 ## 4. 設計上の制約
 
-{{ARCHITECTURAL_CONSTRAINTS}}
+アプリを同一セッションで多重起動させない。ディスプレイの出力先を名称で推測しない。表示経路と表示モードの配列は Windows が返す組み合わせを維持する。
 
-現在の設計が満たすべき制約と適用範囲を記述します。第1〜3節で表せる構成や責務は各節へ集約します。外部仕様に依存する場合は [確認した事実](project.md#design) を参照します。
+`tests/unit` では xUnit でファイル入出力、経路の再解決、確定・失敗時の分岐を検証する。`tests/e2e` では専用の STA プロセスから実際の WPF コントロールを操作し、テストごとに一時保存先を分ける。外部境界と実行方法は [検証手順](project.md#commands) を参照する。

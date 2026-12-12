@@ -1,41 +1,36 @@
 # DisPreset のプロジェクト定義
 
-プロジェクト共通の要件・制約、ユースケース一覧、確認した事実、および実行・検証手順の正本です。全体構造は [アーキテクチャ](architecture.md) を参照します。
-
 ## 1. 目的と範囲
 
-| 項目 | 内容 |
-| --- | --- |
-| 解決する問題・達成したい結果 | {{PURPOSE}} |
-| 利用者・利用場面 | {{USERS_AND_CONTEXT}} |
-| 今回の対象 | {{SCOPE}} |
-| 今回の対象外 | {{NON_GOALS}} |
+複数のディスプレイを使う人が、Windows で調整した作業環境を用途別に記憶し、必要なときに再現できるようにする。新しい配置の作成やディスプレイ設定の個別編集は Windows で行う。
 
 ## 2. 制約・品質要求・受け入れ条件
 
-{{CONSTRAINTS_AND_ACCEPTANCE}}
-
-動作環境、規模、費用、データ取扱、セキュリティ、運用上の制約と、客観的に判定可能な受け入れ条件を記述します。
+対応環境と利用者向けの制限は [README](../README.md#動作環境と制限) を参照する。ディスプレイと設定の操作はローカルユーザーの権限で行う。Windows が構成を受理できない場合は、保存済みの内容を変えずに理由を知らせる。画面の切り替え中は、ウィンドウとタスクトレイの両方で重複操作を受け付けない。
 
 <a id="usecases"></a>
 ## 3. ユースケース一覧
 
-ユースケースの本文は `usecases/<名称>/` に置き、文書構造は [作成用スキル](../.agents/skills/usecase-docs/SKILL.md)、単位・分割・モック適用と案の記載・確認は [モック標準](standards/mock-driven-development.md#discussion) に従います。未着手のユースケースは下表に名称だけを置きます。
-
-| ユースケース | 主アクター | 目的 | 実装順序 | 実現パターン | モック適用 |
-| --- | --- | --- | --- | --- | --- |
-| {{USE_CASE_NAME}} | {{ACTOR}} | {{GOAL}} | 1 | [UCP-1](design/UCP-1.md) | 対象 |
+| ユースケース | 主アクター | 目的 | 実現パターン |
+| --- | --- | --- | --- |
+| [構成の保存](usecases/構成の保存/README.md) | 利用者 | 既存の表示設定を再利用できるようにする | [UCP-1](design/UCP-1.md) |
+| [構成の切り替え](usecases/構成の切り替え/README.md) | 利用者 | 登録した表示設定を再現する | [UCP-1](design/UCP-1.md) |
 
 <a id="design"></a>
 ## 4. 確認した事実
 
-{{EXTERNAL_FACTS}}
+Windows 11 向けの以下の仕様を 2026-12-12 に確認した。
 
-外部仕様や既存コードの調査結果を [記録内容](standards/design-and-documentation.md#document-roles) に従って記載します。外部システムの実測応答を保存する場合は `reference/` に配置して参照します。
+- [QueryDisplayConfig](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-querydisplayconfig) はアクティブ経路と全経路を区別し、仮想モードと仮想リフレッシュレートを扱う。
+- [SetDisplayConfig](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setdisplayconfig) は指定した経路の事前検証、適用、OS への保存を指定できる。
+- [Windows SDK のデバイス情報種別](https://learn.microsoft.com/windows/win32/api/wingdi/ne-wingdi-displayconfig_device_info_type) は HDR と広色域の変更要求を区別する。
+- 拡大率は [非公開の要求と相対値の実装例](https://github.com/lihas/windows-DPI-scaling-sample/blob/master/DPIHelper/DpiHelper.h) と [Windows の倍率モード](https://learn.microsoft.com/windows-hardware/manufacture/desktop/dpi-related-apis-and-registry-settings) を参照する。公開仕様による動作保証はない。
 
 <a id="commands"></a>
 ## 5. 実行・切り替え・検証手順
 
-[開発環境](../README.md#開発環境) を準備し、`mise run dev` で起動します。`mise run verify` でビルドとテストを含む検証を実行します。
+[開発環境](../README.md#開発環境) を用意する。リポジトリ直下で `pwsh -File scripts/verify.ps1` を実行し、文書、書式、Release ビルド、部品テストと画面テストの終了コードがすべて 0 となることを確認する。`-Package` を指定すると検証後に `release/DisPreset-win-x64.zip` を作る。
 
-環境構築、作業ディレクトリ、実行コマンド、設定、期待結果と、自動テスト・実機確認の対象と条件を記載し、最新コードで再実行できる手順を維持します。モック利用時の記載事項は [モック標準](standards/mock-driven-development.md#workflow) に従います。
+画面テストには、物理ディスプレイのあるローカルデスクトップが必要。画面が表示され、実機の読み取りと事前検証が行われる。設定の変更要求はテストプロセス内だけに記録し、Windows に書き込まない。本番アプリにテストモードはない。
+
+実際の変更は、利用者が画面を一時的に変更できる環境で [使い方](../README.md#使い方) に沿い、異なる構成を二つ保存して往復し、Windows の設定と配置図を照合する。タスクトレイから適用して確定しない場合も確認する。DPI と HDR は対応するディスプレイで異なる値の再現と復元を確認する。

@@ -1,4 +1,4 @@
-# C# と XAML の書式・コード規約の正本。違反は Debug ビルドでは警告、Release・Mock ビルドと mise run verify では失敗になる。
+# C# と XAML の書式。コード規約違反は Debug で警告、Release でエラーにする。
 root = true
 
 [*]
@@ -294,9 +294,19 @@ dotnet_naming_style.camel_case.capitalization = camel_case
 [tests/**.cs]
 # 期待値の配列は読みやすさを優先して呼び出し箇所に書く（CA1861 は繰り返し実行時の割り当てを減らすための規則）。
 dotnet_diagnostic.CA1861.severity = none
+# ディスプレイ座標や倍率などのテスト入力をその場に記述する。
+dotnet_diagnostic.S109.severity = none
 
 [tests/e2e/**.cs]
 # シナリオ E2E は文書の手順と条件違い（成功・競合・失敗など）を 1 つのテストに並べる構成のため、認知的複雑度を対象外にする。
 dotnet_diagnostic.S3776.severity = none
 # 同じ理由で、手順ごとに成功時と失敗時を分ける同じ条件の判定が続くことを許す。
 dotnet_diagnostic.S2760.severity = none
+
+[app/Windows/*.cs]
+# Win32 の受け渡し専用の構造体は等値比較に使用しない。
+dotnet_diagnostic.S3898.severity = none
+
+[app/View/LayoutPreview.cs]
+# 配置図の配色、余白、文字サイズは描画箇所に記述する。
+dotnet_diagnostic.S109.severity = none

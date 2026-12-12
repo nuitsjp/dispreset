@@ -3,9 +3,6 @@
 **/obj/
 TestResults/
 release/
-data/
 *.user
 mise.local.toml
 .mise.local.toml
-dbml-error.log
-node_modules/
