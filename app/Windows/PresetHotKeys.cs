@@ -11,7 +11,6 @@ internal sealed class PresetHotKeys : IDisposable
     private const uint ZeroKey = 0x30;
     private const uint Alt = 0x0001;
     private const uint Control = 0x0002;
-    private const uint Shift = 0x0004;
     private const uint NoRepeat = 0x4000;
     private readonly HwndSource _source;
     private readonly Action<int> _pressed;
@@ -37,7 +36,7 @@ internal sealed class PresetHotKeys : IDisposable
         if (!_registered[digit])
         {
             _registered[digit] = RegisterHotKey(
-                _source.Handle, FirstHotKeyId + digit, Alt | Control | Shift | NoRepeat, ZeroKey + (uint)digit);
+                _source.Handle, FirstHotKeyId + digit, Alt | Control | NoRepeat, ZeroKey + (uint)digit);
         }
 
         return _registered[digit];

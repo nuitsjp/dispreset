@@ -86,8 +86,8 @@ public sealed class PresetStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0, "Ctrl + Alt + Shift + 0")]
-    [InlineData(9, "Ctrl + Alt + Shift + 9")]
+    [InlineData(0, "Ctrl + Alt + 0")]
+    [InlineData(9, "Ctrl + Alt + 9")]
     public void SavesShortcutDigitWithoutSavingRegistrationStatus(int digit, string registeredLabel)
     {
         var store = new PresetStore(FilePath);

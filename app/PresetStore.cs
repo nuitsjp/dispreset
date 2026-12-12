@@ -35,7 +35,7 @@ public sealed class Preset
     }
 
     internal static string FormatShortcut(int digit) =>
-        "Ctrl + Alt + Shift + " + digit.ToString(CultureInfo.InvariantCulture);
+        "Ctrl + Alt + " + digit.ToString(CultureInfo.InvariantCulture);
 
     internal Preset(string name, DisplayLayout layout)
     {
