@@ -7,6 +7,7 @@ using System.Runtime.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Xml;
 using DisPreset.Windows;
@@ -20,6 +21,7 @@ public partial class MainWindow : Window
 {
     private readonly PresetStore _store;
     private readonly IDisplays _displays;
+    private readonly ISignInStartup _startup;
     internal TrayIcon Tray { get; }
     private DisplayLayout? _current;
     private bool _loaded;
@@ -31,29 +33,45 @@ public partial class MainWindow : Window
     }
 
     internal MainWindow(PresetStore store, IDisplays displays, Func<string[]> connectedKeys)
+        : this(store, displays, connectedKeys, new SignInStartup())
+    {
+    }
+
+    internal MainWindow(PresetStore store, IDisplays displays, Func<string[]> connectedKeys, ISignInStartup startup)
     {
         InitializeComponent();
         _store = store;
         _displays = displays;
+        _startup = startup;
         _connectedKeys = connectedKeys;
         Tray = new TrayIcon(Open, Apply, Exit);
-        Loaded += Start;
         SystemEvents.DisplaySettingsChanged += DisplayChanged;
     }
 
     private Preset? Selected => Presets.SelectedItem as Preset;
 
-    private void Start(object sender, RoutedEventArgs e)
+    internal void StartInTray() => new WindowInteropHelper(this).EnsureHandle();
+
+    protected override void OnSourceInitialized(EventArgs e)
     {
-        Loaded -= Start;
+        base.OnSourceInitialized(e);
+        var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+        _hotKeys = new PresetHotKeys(source, ApplyShortcut);
         Run(() =>
         {
             _store.Load();
             _loaded = true;
         });
+        Run(() => SignInEnabled.IsChecked = _startup.Enabled);
         UpdateList(null);
+        StartRestore(source);
+        Loaded += FirstDisplay;
+    }
+
+    private void FirstDisplay(object sender, RoutedEventArgs e)
+    {
+        Loaded -= FirstDisplay;
         RefreshCurrent();
-        StartRestore();
     }
 
     private void DisplayChanged(object? sender, EventArgs e)
@@ -68,6 +86,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        var alreadyLoaded = IsLoaded;
         Show();
         if (WindowState == WindowState.Minimized)
         {
@@ -75,7 +94,10 @@ public partial class MainWindow : Window
         }
 
         Activate();
-        RefreshCurrent();
+        if (alreadyLoaded)
+        {
+            RefreshCurrent();
+        }
     }
 
     private void Exit()
@@ -106,6 +128,7 @@ public partial class MainWindow : Window
         SystemEvents.DisplaySettingsChanged -= DisplayChanged;
         _changes.Stop();
         _notifications?.Dispose();
+        _hotKeys?.Dispose();
         _updates.Stop();
         Tray.Dispose();
         base.OnClosed(e);
@@ -113,6 +136,7 @@ public partial class MainWindow : Window
 
     private void UpdateList(Preset? selected)
     {
+        RegisterShortcuts();
         Presets.ItemsSource = _store.Items;
         Presets.SelectedItem = selected;
         if (selected != null)
@@ -182,6 +206,9 @@ public partial class MainWindow : Window
         CurrentButton.Background = current ? (Brush)FindResource("Selected") : Brushes.Transparent;
         CurrentButton.Foreground = (Brush)FindResource(current ? "Blue" : "Ink");
         More.Visibility = current ? Visibility.Collapsed : Visibility.Visible;
+        Shortcut.ContextMenu = null;
+        Shortcut.Visibility = More.Visibility;
+        ShortcutCaption.Text = Selected?.ShortcutLabel ?? "ショートカットを設定";
         Refresh.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
         Action.Content = current ? "現在の構成を保存" : "この構成を適用";
         Status.Text = current ? "閉じてもタスクトレイに常駐します。" : "この構成に含まれない画面は無効になります。";
@@ -198,6 +225,18 @@ public partial class MainWindow : Window
     }
 
     private void RefreshClick(object sender, RoutedEventArgs e) => RefreshCurrent();
+
+    private void SignInClick(object sender, RoutedEventArgs e)
+    {
+        var enabled = SignInEnabled.IsChecked == true;
+        SignInEnabled.IsChecked = !enabled;
+        Run(() =>
+        {
+            _startup.Enabled = enabled;
+            SignInEnabled.IsChecked = enabled;
+            Status.Text = enabled ? "次回のサインイン時にタスクトレイで起動します。" : "自動起動をオフにしました。";
+        });
+    }
 
     private void SelectionChanged(object sender, SelectionChangedEventArgs e) => Render();
 
@@ -253,7 +292,7 @@ public partial class MainWindow : Window
             var dialog = new NameDialog(previous?.Name, name =>
             {
                 var layout = previous?.Layout ?? _displays.Capture();
-                saved = new Preset(name, layout);
+                saved = new Preset(name, layout) { ShortcutDigit = previous?.ShortcutDigit };
                 _store.Put(saved, previous);
                 if (previous == null)
                 {
@@ -284,7 +323,7 @@ public partial class MainWindow : Window
                 if (Confirm($"「{preset.Name}」を現在の構成で上書きしますか？"))
                 {
                     var current = _displays.Capture();
-                    var saved = new Preset(preset.Name, current);
+                    var saved = new Preset(preset.Name, current) { ShortcutDigit = preset.ShortcutDigit };
                     _store.Put(saved, preset);
                     _restore.Forget(preset);
                     RenderRestore();
@@ -347,7 +386,7 @@ public partial class MainWindow : Window
     private static bool IsStorageError(Exception error) =>
         error switch
         {
-            IOException or InvalidDataException or UnauthorizedAccessException => true,
+            IOException or InvalidDataException or UnauthorizedAccessException or System.Security.SecurityException => true,
             SerializationException or XmlException => true,
             _ => false
         };

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
@@ -12,6 +13,25 @@ public sealed class Preset
 {
     [DataMember(IsRequired = true)] public string Name { get; private set; }
     [DataMember(IsRequired = true)] public DisplayLayout Layout { get; private set; }
+    [DataMember(EmitDefaultValue = false)] internal int? ShortcutDigit { get; init; }
+    internal bool ShortcutRegistered { get; set; }
+
+    public string? ShortcutLabel
+    {
+        get
+        {
+            if (ShortcutDigit is not int digit)
+            {
+                return null;
+            }
+
+            var label = FormatShortcut(digit);
+            return ShortcutRegistered ? label : label + "（使用不可）";
+        }
+    }
+
+    internal static string FormatShortcut(int digit) =>
+        "Ctrl + Alt + Shift + " + digit.ToString(CultureInfo.InvariantCulture);
 
     internal Preset(string name, DisplayLayout layout)
     {
@@ -23,6 +43,7 @@ public sealed class Preset
 internal sealed class PresetStore(string file)
 {
     internal const int NameLimit = 48;
+    private const int MaxShortcutDigit = 9;
     private readonly DataContractJsonSerializer _serializer = new(typeof(Preset[]));
     internal IReadOnlyList<Preset> Items { get; private set; } = Array.Empty<Preset>();
 
@@ -53,10 +74,24 @@ internal sealed class PresetStore(string file)
             throw new InvalidDataException("プリセットの名前または構成が不正です。");
         }
 
+        ValidateShortcuts(items);
         Items = items;
     }
 
+    private static void ValidateShortcuts(Preset[] items)
+    {
+        var shortcuts = new HashSet<int>();
+        foreach (var preset in items)
+        {
+            if (preset.ShortcutDigit is int digit && (!ValidShortcut(digit) || !shortcuts.Add(digit)))
+            {
+                throw new InvalidDataException("プリセットのショートカットが範囲外か重複しています。");
+            }
+        }
+    }
+
     private static bool ValidName(string name) => !string.IsNullOrWhiteSpace(name) && name.Length <= NameLimit && !name.Any(char.IsControl);
+    private static bool ValidShortcut(int? digit) => digit is null or >= 0 and <= MaxShortcutDigit;
 
     internal void Put(Preset preset, Preset? previous)
     {
@@ -68,6 +103,16 @@ internal sealed class PresetStore(string file)
         if (Items.Any(p => p != previous && string.Equals(p.Name, preset.Name, StringComparison.OrdinalIgnoreCase)))
         {
             throw new InvalidOperationException("同じ名前のプリセットがあります。別の名前を入力してください。");
+        }
+
+        if (!ValidShortcut(preset.ShortcutDigit))
+        {
+            throw new InvalidOperationException("ショートカットには 0～9 の数字を指定してください。");
+        }
+
+        if (preset.ShortcutDigit is int digit && Items.Any(p => p != previous && p.ShortcutDigit == digit))
+        {
+            throw new InvalidOperationException($"ショートカット {Preset.FormatShortcut(digit)} は別のプリセットに割り当てられています。");
         }
 
         var items = Items.ToList();

@@ -77,6 +77,13 @@
           <Border Height="1"
                   Margin="8,0,8,10"
                   Background="{StaticResource Line}" />
+          <CheckBox x:Name="SignInEnabled"
+                    Margin="14,8,0,6"
+                    VerticalContentAlignment="Center"
+                    Click="SignInClick"
+                    Content="Windows と一緒に起動"
+                    FontSize="13"
+                    ToolTip="サインインすると、ウィンドウを開かずタスクトレイに常駐します。" />
           <CheckBox x:Name="RestoreEnabled"
                     Margin="14,8,0,0"
                     VerticalContentAlignment="Center"
@@ -132,6 +139,22 @@
                                        FontSize="12"
                                        Foreground="{StaticResource Muted}"
                                        Text="{Binding Layout.Summary}" />
+                            <TextBlock Margin="0,3,0,0"
+                                       FontSize="12"
+                                       Foreground="{StaticResource Blue}"
+                                       Text="{Binding ShortcutLabel}"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding ShortcutLabel}">
+                              <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShortcutLabel}" Value="{x:Null}">
+                                      <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </TextBlock.Style>
+                            </TextBlock>
                           </StackPanel>
                         </DockPanel>
                       </Border>
@@ -225,6 +248,22 @@
                           Header="削除" />
               </ContextMenu>
             </Button.ContextMenu>
+          </Button>
+          <Button x:Name="Shortcut"
+                  Margin="0,0,8,0"
+                  Padding="10,8"
+                  VerticalAlignment="Center"
+                  AutomationProperties.Name="ショートカットを設定"
+                  Click="ShortcutClick"
+                  DockPanel.Dock="Right"
+                  ToolTip="タスクトレイ常駐中も使える切り替えキーを設定します。">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="ShortcutCaption" FontSize="13" />
+              <TextBlock Margin="8,0,0,0"
+                         FontSize="11"
+                         Style="{StaticResource Glyph}"
+                         Text="&#xE70D;" />
+            </StackPanel>
           </Button>
           <StackPanel Margin="0,0,12,0">
             <TextBlock x:Name="Heading"

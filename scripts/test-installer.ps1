@@ -5,6 +5,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+    throw 'インストーラーの検証は GitHub ホストランナーで実行してください。'
+}
+
 $release = Join-Path (Split-Path -Parent $PSScriptRoot) 'release'
 $previous = (Resolve-Path -LiteralPath (Join-Path $release 'DisPreset-Previous-x64.exe')).Path
 $setup = (Resolve-Path -LiteralPath (Join-Path $release 'DisPreset-Setup-x64.exe')).Path
@@ -18,12 +22,27 @@ $userKey = "HKCU:\$keyPath"
 $machineKey = "HKLM:\$keyPath"
 $uninstaller = Join-Path $install 'unins000.exe'
 $mutexName = 'Local\DisPreset'
+$runSubKey = 'Software\Microsoft\Windows\CurrentVersion\Run'
+$startupValue = 'DisPreset'
+$startupCommand = '"{0}" --tray' -f $program
 $silent = '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
 $previousVersion = '0.0.0'
 
 if ((Test-Path -LiteralPath @($install, $shortcut, $data, $userKey, $machineKey)) -contains $true -or
     (Get-Process -Name DisPreset -ErrorAction SilentlyContinue)) {
     throw '既存のインストールや利用者データのない環境で検証してください。'
+}
+
+$existingRunKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($runSubKey)
+if ($existingRunKey) {
+    try {
+        if ($existingRunKey.GetValueNames() -contains $startupValue) {
+            throw '既存の DisPreset 自動起動設定があるため、検証を中止しました。'
+        }
+    }
+    finally {
+        $existingRunKey.Dispose()
+    }
 }
 
 function Start-Setup([string]$File, [string[]]$Options, [string]$Log) {
@@ -55,6 +74,8 @@ $uninstallLog = Join-Path $work.FullName 'uninstall.log'
 New-Item -ItemType Directory -Path (Split-Path -Parent $data) -Force | Out-Null
 Set-Content -LiteralPath $data -Value '[]' -Encoding utf8NoBOM
 $dataHash = (Get-FileHash -LiteralPath $data).Hash
+$runKey = $null
+$startupRegistered = $false
 
 try {
     Confirm-Setup (Start-Setup $previous $silent $freshLog) $freshLog
@@ -63,6 +84,13 @@ try {
         throw '通常のサイレントインストールが DisPreset を起動しました。'
     }
     Write-Host '新規インストールに成功しました。'
+
+    $runKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($runSubKey)
+    if ($runKey.GetValueNames() -contains $startupValue) {
+        throw '新規インストール時に DisPreset の自動起動設定が作成されました。'
+    }
+    $runKey.SetValue($startupValue, $startupCommand, [Microsoft.Win32.RegistryValueKind]::String)
+    $startupRegistered = $true
 
     $mutex = [Threading.Mutex]::new($false, $mutexName)
     try {
@@ -91,15 +119,49 @@ try {
     if (-not $updated -or (Get-FileHash -LiteralPath $data).Hash -ne $dataHash) {
         throw '上書きインストール、自動起動、プリセットの保持を確認できませんでした。'
     }
-    Write-Host '上書きインストールと再起動に成功しました。'
-}
-finally {
-    Get-Process -Name DisPreset -ErrorAction SilentlyContinue | Where-Object Path -EQ $program | ForEach-Object {
+    if ($runKey.GetValue($startupValue) -cne $startupCommand) {
+        throw '上書きインストールでサインイン時の自動起動設定が変わりました。'
+    }
+    Write-Host '上書きインストール、再起動、自動起動設定の保持に成功しました。'
+
+    $updated | ForEach-Object {
         Stop-Process -InputObject $_
         $_.WaitForExit()
     }
-    if (Test-Path -LiteralPath $uninstaller) {
-        Confirm-Setup (Start-Setup $uninstaller $silent $uninstallLog) $uninstallLog
+    $tray = [Diagnostics.Process]::Start($program, '--tray')
+    if (-not $tray.WaitForInputIdle(15000)) {
+        throw 'サインイン時の起動が完了しませんでした。'
+    }
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        $tray.Refresh()
+        if ($tray.HasExited -or $tray.MainWindowHandle -ne [IntPtr]::Zero) {
+            throw 'サインイン時の起動で、ウィンドウを表示せず常駐することを確認できませんでした。'
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    Write-Host 'サインイン時の起動引数で、ウィンドウを表示せず常駐しました。'
+}
+finally {
+    try {
+        Get-Process -Name DisPreset -ErrorAction SilentlyContinue | Where-Object Path -EQ $program | ForEach-Object {
+            Stop-Process -InputObject $_
+            $_.WaitForExit()
+        }
+        if (Test-Path -LiteralPath $uninstaller) {
+            Confirm-Setup (Start-Setup $uninstaller $silent $uninstallLog) $uninstallLog
+            if ($startupRegistered -and $runKey.GetValueNames() -contains $startupValue) {
+                throw 'アンインストール後にサインイン時の自動起動設定が残っています。'
+            }
+        }
+    }
+    finally {
+        if ($runKey) {
+            $remainingCommand = $runKey.GetValue($startupValue, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            if ($startupRegistered -and $remainingCommand -is [string] -and $remainingCommand -ceq $startupCommand) {
+                $runKey.DeleteValue($startupValue, $false)
+            }
+            $runKey.Dispose()
+        }
     }
 }
 
@@ -107,5 +169,5 @@ if ((Test-Path -LiteralPath @($program, $shortcut, $userKey)) -contains $true -o
     (Get-FileHash -LiteralPath $data).Hash -ne $dataHash) {
     throw 'アプリケーションの削除またはプリセットの保持を確認できませんでした。'
 }
-Write-Host 'アンインストール後もプリセットが残っています。'
+Write-Host 'アンインストール後はプリセットが保持され、自動起動設定は削除されました。'
 Remove-Item -LiteralPath $data

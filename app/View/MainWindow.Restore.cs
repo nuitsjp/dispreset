@@ -15,12 +15,12 @@ public partial class MainWindow
     private MonitorNotifications? _notifications;
     private bool _monitorChanged;
 
-    private void StartRestore()
+    private void StartRestore(HwndSource source)
     {
         _changes.Tick += ChangesSettled;
         Run(() =>
         {
-            _notifications = new MonitorNotifications((HwndSource)PresentationSource.FromVisual(this), QueueChange);
+            _notifications = new MonitorNotifications(source, QueueChange);
             RestoreEnabled.IsChecked = _store.AutoRestoreEnabled;
         });
         RestoreEnabled.IsEnabled = _notifications != null;

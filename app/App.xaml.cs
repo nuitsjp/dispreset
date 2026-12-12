@@ -12,11 +12,15 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        var inTray = Array.Exists(e.Args, arg => string.Equals(arg, "--tray", StringComparison.OrdinalIgnoreCase));
         var instance = new Mutex(false, @"Local\DisPreset", out var created);
         Exit += (_, _) => instance.Dispose();
         if (!created)
         {
-            MessageBox.Show("DisPreset は起動中です。タスクトレイのアイコンから開いてください。", "DisPreset");
+            if (!inTray)
+            {
+                MessageBox.Show("DisPreset は起動中です。タスクトレイのアイコンから開いてください。", "DisPreset");
+            }
             Shutdown();
             return;
         }
@@ -24,7 +28,15 @@ public partial class App : Application
         var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DisPreset", "presets.json");
         var window = new MainWindow(new PresetStore(file), new WindowsDisplays());
         MainWindow = window;
-        window.Show();
+        if (inTray)
+        {
+            window.StartInTray();
+        }
+        else
+        {
+            window.Show();
+        }
+
         _ = window.StartUpdatesAsync(new GitHubUpdates());
     }
 }

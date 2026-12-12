@@ -33,6 +33,8 @@ internal static class Program
             var partialFile = Path.ChangeExtension(file, "partial.json");
             var restoreFile = Path.ChangeExtension(file, "restore.json");
             var updateFile = Path.ChangeExtension(file, "update.json");
+            var startupFile = Path.ChangeExtension(file, "startup.json");
+            var shortcutFile = Path.ChangeExtension(file, "shortcut.json");
             try
             {
                 if (!NoPhysicalDisplays)
@@ -49,7 +51,9 @@ internal static class Program
 
                 RestoreScenario.Run(restoreFile);
                 await UpdateScenario.RunAsync(updateFile);
-                Console.WriteLine("接続変更と更新の画面テスト 2 件成功。");
+                SignInScenario.Run(startupFile);
+                await ShortcutScenario.RunAsync(shortcutFile);
+                Console.WriteLine("接続変更・更新・自動起動・ショートカットの画面テスト 4 件成功。");
                 Shutdown(0);
             }
             catch (Exception error) when (error is Xunit.Sdk.XunitException or InvalidOperationException or IOException)
@@ -64,6 +68,8 @@ internal static class Program
                 File.Delete(restoreFile);
                 File.Delete(Path.ChangeExtension(restoreFile, "autorestore.json"));
                 File.Delete(updateFile);
+                File.Delete(startupFile);
+                File.Delete(shortcutFile);
             }
         }
     }

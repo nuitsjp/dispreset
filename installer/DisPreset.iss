@@ -36,6 +36,10 @@ Filename: "{app}\DisPreset.exe"; Description: "{cm:LaunchProgram,DisPreset}"; Fl
 Filename: "{app}\DisPreset.exe"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
 [Code]
+const
+  SignInRunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  SignInRunValue = 'DisPreset';
+
 function IsUpdate: Boolean;
 var
   Index: Integer;
@@ -47,6 +51,21 @@ begin
       Result := True;
       Exit;
     end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Command: String;
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    if RegQueryStringValue(HKCU, SignInRunKey, SignInRunValue, Command) and
+       (CompareText(Command, '"' + ExpandConstant('{app}\DisPreset.exe') + '" --tray') = 0) then
+    begin
+      if not RegDeleteValue(HKCU, SignInRunKey, SignInRunValue) then
+        Log('Could not remove the DisPreset sign-in startup entry.');
+    end;
+  end;
 end;
 
 function InitializeSetup: Boolean;

@@ -47,7 +47,11 @@ internal sealed class TrayIcon : IDisposable
         Menu.Items.Add(new ToolStripSeparator());
         foreach (var preset in presets)
         {
-            Menu.Items.Add(preset.Name.Replace("&", "&&"), null, (_, _) => _apply(preset));
+            var item = new ToolStripMenuItem(preset.Name.Replace("&", "&&"), null, (_, _) => _apply(preset))
+            {
+                ShortcutKeyDisplayString = preset.ShortcutLabel
+            };
+            Menu.Items.Add(item);
         }
 
         if (presets.Count > 0)

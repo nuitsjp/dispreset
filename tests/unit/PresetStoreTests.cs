@@ -33,32 +33,37 @@ public sealed class PresetStoreTests : IDisposable
         Assert.Equal(1u, display.Path.Divisor);
         Assert.Equal(125, display.Scale);
         Assert.True(display.Hdr);
+        Assert.Null(saved.ShortcutDigit);
+        Assert.Null(saved.ShortcutLabel);
+        Assert.DoesNotContain("\"ShortcutDigit\"", File.ReadAllText(FilePath), StringComparison.Ordinal);
     }
 
     [Fact]
     public void RenameReplacesOnlyTheNameOfTheSavedPreset()
     {
         var store = new PresetStore(FilePath);
-        var saved = new Preset(Work, TestLayout.Single(FullHd));
+        var saved = new Preset(Work, TestLayout.Single(FullHd)) { ShortcutDigit = 1 };
         store.Put(saved, previous: null);
-        store.Put(new Preset("会議", saved.Layout), saved);
+        store.Put(new Preset("会議", saved.Layout) { ShortcutDigit = saved.ShortcutDigit }, saved);
 
         var renamed = Assert.Single(Reload().Items);
         Assert.Equal("会議", renamed.Name);
         Assert.True(saved.Layout.Matches(renamed.Layout));
+        Assert.Equal(1, renamed.ShortcutDigit);
     }
 
     [Fact]
     public void OverwriteReplacesTheSavedLayoutUnderTheSameName()
     {
         var store = new PresetStore(FilePath);
-        var saved = new Preset(Work, TestLayout.Single(FullHd));
+        var saved = new Preset(Work, TestLayout.Single(FullHd)) { ShortcutDigit = 1 };
         store.Put(saved, previous: null);
-        store.Put(new Preset(saved.Name, TestLayout.Single(QuadHd)), saved);
+        store.Put(new Preset(saved.Name, TestLayout.Single(QuadHd)) { ShortcutDigit = saved.ShortcutDigit }, saved);
 
         var replaced = Assert.Single(Reload().Items);
         Assert.Equal(Work, replaced.Name);
         Assert.Equal(QuadHd, Assert.Single(replaced.Layout.Displays).Width);
+        Assert.Equal(1, replaced.ShortcutDigit);
     }
 
     [Theory]
@@ -78,6 +83,59 @@ public sealed class PresetStoreTests : IDisposable
         Assert.Contains(message, error.Message, StringComparison.Ordinal);
         Assert.Same(saved, Assert.Single(store.Items));
         Assert.Equal(before, File.ReadAllBytes(FilePath));
+    }
+
+    [Theory]
+    [InlineData(0, "Ctrl + Alt + Shift + 0")]
+    [InlineData(9, "Ctrl + Alt + Shift + 9")]
+    public void SavesShortcutDigitWithoutSavingRegistrationStatus(int digit, string registeredLabel)
+    {
+        var store = new PresetStore(FilePath);
+        var preset = new Preset(Work, TestLayout.Single(FullHd)) { ShortcutDigit = digit, ShortcutRegistered = true };
+        store.Put(preset, previous: null);
+
+        var reloaded = Assert.Single(Reload().Items);
+        Assert.Equal(digit, reloaded.ShortcutDigit);
+        Assert.Equal(registeredLabel, preset.ShortcutLabel);
+        Assert.Equal(registeredLabel + "（使用不可）", reloaded.ShortcutLabel);
+        Assert.DoesNotContain("\"ShortcutRegistered\"", File.ReadAllText(FilePath), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(10)]
+    [InlineData(3)]
+    public void RejectsOutOfRangeAndDuplicateShortcutsWithoutSaving(int digit)
+    {
+        var store = new PresetStore(FilePath);
+        var saved = new Preset(Work, TestLayout.Single(FullHd)) { ShortcutDigit = 3 };
+        store.Put(saved, previous: null);
+        var before = File.ReadAllBytes(FilePath);
+        var invalid = new Preset("会議", TestLayout.Single(QuadHd)) { ShortcutDigit = digit };
+
+        Assert.Throws<InvalidOperationException>(() => store.Put(invalid, previous: null));
+
+        Assert.Same(saved, Assert.Single(store.Items));
+        Assert.Equal(before, File.ReadAllBytes(FilePath));
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("10")]
+    [InlineData("3")]
+    public void RejectsOutOfRangeAndDuplicateShortcutsWhenLoading(string replaceDigit)
+    {
+        var store = new PresetStore(FilePath);
+        store.Put(new Preset(Work, TestLayout.Single(FullHd)) { ShortcutDigit = 3 }, previous: null);
+        store.Put(new Preset("会議", TestLayout.Single(QuadHd)) { ShortcutDigit = 6 }, previous: null);
+        var before = store.Items;
+        var invalid = File.ReadAllText(FilePath).Replace("\"ShortcutDigit\":6", "\"ShortcutDigit\":" + replaceDigit);
+        File.WriteAllText(FilePath, invalid);
+
+        Assert.Throws<InvalidDataException>(store.Load);
+
+        Assert.Same(before, store.Items);
+        Assert.Equal(invalid, File.ReadAllText(FilePath));
     }
 
     [Fact]
