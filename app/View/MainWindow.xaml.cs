@@ -133,15 +133,44 @@ public partial class MainWindow : Window
     {
         var preset = Selected;
         var current = preset == null;
-        var layout = preset?.Layout ?? _current;
         RenderActions(current);
+        var layout = preset == null ? _current : PreviewPreset(preset.Layout);
         Heading.Text = preset?.Name ?? "現在の構成";
         Heading.ToolTip = Heading.Text;
-        Subtitle.Text = layout?.Summary ?? "構成を取得できません。再取得してください。";
+        Subtitle.Text = layout?.Summary ?? (current ? "構成を取得できません。再取得してください。" : "適用できる構成がありません");
         var displays = layout?.PreviewDisplays(_current) ?? Array.Empty<DisplayInfo>();
         Preview.Show(displays);
         Displays.ItemsSource = displays;
         Action.IsEnabled = layout != null && _loaded;
+    }
+
+    private DisplayLayout? PreviewPreset(DisplayLayout saved)
+    {
+        if (Array.TrueForAll(saved.Displays, d => _current?.Find(d.Key) != null))
+        {
+            return saved;
+        }
+
+        try
+        {
+            // 現在無効な画面も、接続されていれば適用対象に含める。
+            var preview = _displays.Prepare(saved);
+            if (preview.Displays.Length < saved.Displays.Length)
+            {
+                Status.Text = $"保存した {saved.Displays.Length} 台のうち、接続中の {preview.Displays.Length} 台で適用します。";
+                if (_current != null && Array.Exists(_current.Displays, d => preview.Find(d.Key) == null))
+                {
+                    Status.Text += "この構成に含まれない画面は無効になります。";
+                }
+            }
+
+            return preview;
+        }
+        catch (Exception error) when (IsUserError(error))
+        {
+            Status.Text = error.Message;
+            return null;
+        }
     }
 
     private void RenderActions(bool current)
@@ -199,7 +228,9 @@ public partial class MainWindow : Window
             Presets.SelectedItem = null;
             _current = _displays.Capture();
             Render();
-            Status.Text = $"「{preset.Name}」を適用しました。";
+            Status.Text = _current.Displays.Length < preset.Layout.Displays.Length
+                ? $"「{preset.Name}」を接続中の {_current.Displays.Length} 台に適用しました。"
+                : $"「{preset.Name}」を適用しました。";
         });
     }
 

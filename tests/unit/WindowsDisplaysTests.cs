@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DisPreset.Windows;
 using Xunit;
 
@@ -7,6 +8,9 @@ namespace DisPreset.UnitTests;
 
 public sealed class WindowsDisplaysTests
 {
+    private const int ScreenWidth = 1_920;
+    private const int ScreenHeight = 1_080;
+
     [Theory]
     [InlineData(@"\\.\DISPLAY2", 2)]
     [InlineData(@"\\.\DISPLAY12", 12)]
@@ -68,22 +72,108 @@ public sealed class WindowsDisplaysTests
         Assert.True(unavailable.MatchesEffects(saved));
     }
 
-    [Theory]
-    [InlineData(false, "が見つかりません")]
-    [InlineData(true, "保存時の出力経路が見つかりません")]
-    public void RefusesToSubstituteADifferentMonitorOrOutputPath(bool monitorConnected, string message)
+    [Fact]
+    public void RejectsThePresetIfOnlyUnrelatedDisplaysAreConnected()
     {
-        var saved = TestLayout.Single(1_920);
-        var available = new Dictionary<string, DisplayPath[]>();
-        if (monitorConnected)
+        var saved = TestLayout.Single(ScreenWidth);
+        var available = new Dictionary<string, DisplayPath[]>
         {
-            available.Add(TestLayout.MonitorKey, [new DisplayPath { SourceId = 7 }]);
-        }
+            ["extra"] = [saved.Displays[0].Path],
+        };
+
+        var error = Assert.Throws<InvalidOperationException>(() => WindowsDisplays.Resolve(saved, available));
+
+        Assert.Equal("このプリセットのディスプレイが1台も接続されていません。", error.Message);
+    }
+
+    [Fact]
+    public void RefusesToSubstituteADifferentOutputPathForAConnectedMonitor()
+    {
+        var saved = TestLayout.Single(ScreenWidth);
+        var available = new Dictionary<string, DisplayPath[]>
+        {
+            [TestLayout.MonitorKey] = [new DisplayPath { SourceId = 7 }],
+        };
 
         var error = Assert.Throws<InvalidOperationException>(() => WindowsDisplays.Resolve(saved, available));
 
         Assert.Contains(TestLayout.MonitorName, error.Message, StringComparison.Ordinal);
-        Assert.Contains(message, error.Message, StringComparison.Ordinal);
+        Assert.Contains("保存時の出力経路が見つかりません", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ClosesTheGapWithoutMovingThePrimaryOrChangingRelativePositionsInAnAdjacentGroup()
+    {
+        const string lower = "lower";
+        const string upper = "upper";
+        const string removed = "removed";
+        const string primary = "primary";
+        (string Key, int X, int Y)[] positions =
+        [
+            (lower, 2 * ScreenWidth, ScreenHeight),
+            (upper, 2 * ScreenWidth, 0),
+            (removed, ScreenWidth, 0),
+            (primary, 0, 0),
+        ];
+        var saved = ExtendedLayout(positions);
+        var originalModes = (DisplayMode[])saved.Modes.Clone();
+
+        var partial = WindowsDisplays.Resolve(saved, Connected(saved, primary, upper, lower));
+
+        Assert.Equal([(lower, ScreenWidth, ScreenHeight), (upper, ScreenWidth, 0), (primary, 0, 0)], Positions(partial));
+        Assert.Equal(6, partial.Modes.Length);
+        Assert.Equal(positions, Positions(saved));
+        Assert.Equal(originalModes, saved.Modes);
+
+        var fullyReconnected = WindowsDisplays.Resolve(saved, Connected(saved, primary, removed, upper, lower));
+
+        Assert.Equal(positions, Positions(fullyReconnected));
+        Assert.True(saved.Matches(fullyReconnected));
+    }
+
+    [Fact]
+    public void UsesTheFirstRemainingSavedPathAsPrimaryWhenTheOriginalPrimaryIsDisconnected()
+    {
+        const string primary = "primary";
+        const string lower = "lower";
+        const string upper = "upper";
+        var saved = ExtendedLayout(
+            (primary, 0, 0), (lower, ScreenWidth, ScreenHeight), (upper, ScreenWidth, 0));
+
+        var partial = WindowsDisplays.Resolve(saved, Connected(saved, upper, lower));
+
+        Assert.Equal([(lower, 0, 0), (upper, 0, -ScreenHeight)], Positions(partial));
+    }
+
+    [Fact]
+    public void JoinsScreensThatOnlyMeetAtACornerAfterTheMiddleScreenIsRemoved()
+    {
+        var saved = ExtendedLayout(("main", 0, 0), ("middle", -ScreenWidth, 0), ("lower", -ScreenWidth, ScreenHeight));
+
+        var partial = WindowsDisplays.Resolve(saved, Connected(saved, "main", "lower"));
+
+        Assert.Equal([("main", 0, 0), ("lower", -ScreenWidth, 0)], Positions(partial));
+    }
+
+    [Fact]
+    public void PreservesDisplaySettingsAndAnAbsentDesktopModeWhenOnlyOneScreenRemains()
+    {
+        var original = ExtendedLayout(("main", 0, 0), ("left", -ScreenWidth, 0));
+        var path = original.Displays[1].Path;
+        path.Flags |= 8;
+        path.SourceIndex = (path.SourceIndex << 16) | ushort.MaxValue;
+        path.TargetIndex = (path.TargetIndex << 16) | ushort.MaxValue;
+        var left = new DisplayInfo { Key = "left", Name = "左", Path = path, Scale = 150, Hdr = true };
+        var saved = new DisplayLayout([original.Displays[0], left], original.Modes);
+
+        var partial = WindowsDisplays.Resolve(saved, Connected(saved, left.Key));
+
+        var single = Assert.Single(partial.Displays);
+        Assert.True(single.Primary);
+        Assert.Equal(left.Details, single.Details);
+        Assert.Equal(-1, single.Path.DesktopMode);
+        Assert.Equal(2, partial.Modes.Length);
+        Assert.Equal(-ScreenWidth, left.X);
     }
 
     [Fact]
@@ -120,7 +210,7 @@ public sealed class WindowsDisplaysTests
     {
         const string secondMonitor = "monitor-b";
         var saved = new DisplayLayout(
-            [CloneDisplay(TestLayout.MonitorKey, 2, 1, 2), CloneDisplay(secondMonitor, 3, 3, 4)],
+            [CloneDisplay(TestLayout.MonitorKey, 2, 0, 1, 2), CloneDisplay(secondMonitor, 3, 0, 3, 4)],
             [
                 new DisplayMode { Kind = 1, Adapter = 10, Width = 1_920, Height = 1_080 },
                 new DisplayMode { Kind = 2, Adapter = 10, Id = 2 },
@@ -147,7 +237,91 @@ public sealed class WindowsDisplaysTests
         Assert.True(saved.Matches(resolved));
     }
 
-    private static DisplayInfo CloneDisplay(string key, uint targetId, uint targetMode, uint desktopMode) =>
+    [Fact]
+    public void CompactsVirtualModeReferencesWithoutSplittingASharedCloneSource()
+    {
+        const string removed = "removed";
+        const string another = "another";
+        var saved = new DisplayLayout(
+            [
+                CloneDisplay(removed, 2, 2, 0, 1),
+                CloneDisplay(TestLayout.MonitorKey, 3, 2, 3, 4),
+                CloneDisplay(another, 4, 2, 5, 6),
+            ],
+            [
+                new DisplayMode { Kind = 2, Adapter = 10, Id = 2 },
+                new DisplayMode { Kind = 3, Adapter = 10, Id = 2 },
+                new DisplayMode { Kind = 1, Adapter = 10, Width = ScreenWidth, Height = ScreenHeight },
+                new DisplayMode { Kind = 2, Adapter = 10, Id = 3 },
+                new DisplayMode { Kind = 3, Adapter = 10, Id = 3 },
+                new DisplayMode { Kind = 2, Adapter = 10, Id = 4 },
+                new DisplayMode { Kind = 3, Adapter = 10, Id = 4 },
+            ]);
+
+        var partial = WindowsDisplays.Resolve(saved, Connected(saved, TestLayout.MonitorKey, another));
+
+        Assert.Equal(5, partial.Modes.Length);
+        Assert.Equal([(TestLayout.MonitorKey, 0, 0), (another, 0, 0)], Positions(partial));
+        Assert.Equal(partial.Displays[0].Path.SourceMode, partial.Displays[1].Path.SourceMode);
+        Assert.All(partial.Displays, display =>
+        {
+            Assert.Equal(5u, display.Path.SourceIndex & ushort.MaxValue);
+            Assert.Equal(display.Path.TargetId, partial.Modes[display.Path.TargetMode].Id);
+            Assert.Equal(display.Path.TargetId, partial.Modes[display.Path.DesktopMode].Id);
+        });
+    }
+
+    private static DisplayLayout ExtendedLayout(params (string Key, int X, int Y)[] positions)
+    {
+        var displays = new DisplayInfo[positions.Length];
+        var modes = new DisplayMode[2 * positions.Length];
+        for (var i = 0; i < positions.Length; i++)
+        {
+            var (key, x, y) = positions[i];
+            var source = 2 * i;
+            var target = source + 1;
+            var id = (uint)i;
+            displays[i] = new DisplayInfo
+            {
+                Key = key,
+                Name = key,
+                Path = new DisplayPath
+                {
+                    SourceAdapter = 10,
+                    SourceId = id,
+                    SourceIndex = (uint)source,
+                    TargetAdapter = 10,
+                    TargetId = id,
+                    TargetIndex = (uint)target,
+                    Rotation = 1,
+                    Frequency = 60,
+                    Divisor = 1,
+                    Flags = 1,
+                },
+            };
+            modes[source] = new DisplayMode
+            {
+                Kind = 1,
+                Adapter = 10,
+                Id = id,
+                Width = ScreenWidth,
+                Height = ScreenHeight,
+                X = x,
+                Y = y,
+            };
+            modes[target] = new DisplayMode { Kind = 2, Adapter = 10, Id = id };
+        }
+
+        return new DisplayLayout(displays, modes);
+    }
+
+    private static Dictionary<string, DisplayPath[]> Connected(DisplayLayout saved, params string[] keys) =>
+        keys.ToDictionary(key => key, key => new[] { saved.Find(key)!.Path }, StringComparer.OrdinalIgnoreCase);
+
+    private static (string Key, int X, int Y)[] Positions(DisplayLayout layout) =>
+        Array.ConvertAll(layout.Displays, display => (display.Key, display.X, display.Y));
+
+    private static DisplayInfo CloneDisplay(string key, uint targetId, uint sourceMode, uint targetMode, uint desktopMode) =>
         new()
         {
             Key = key,
@@ -155,7 +329,7 @@ public sealed class WindowsDisplaysTests
             Path = new DisplayPath
             {
                 SourceAdapter = 10,
-                SourceIndex = 5, // 共有ソースモード 0、複製グループ 5
+                SourceIndex = (sourceMode << 16) | 5, // 複製グループ 5
                 TargetAdapter = 10,
                 TargetId = targetId,
                 TargetIndex = (targetMode << 16) | desktopMode,

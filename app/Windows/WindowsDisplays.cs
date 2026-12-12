@@ -28,28 +28,39 @@ internal sealed class WindowsDisplays : IDisplays
 
     public DisplayLayout Prepare(DisplayLayout layout)
     {
-        var (paths, _) = DisplayConfig.Query(includeInactive: true);
-        var available = paths.Where(p => p.Available != 0)
-            .GroupBy(p => (p.TargetAdapter, p.TargetId))
-            .ToDictionary(g => DisplayConfig.Identify(g.First()).Key, g => g.ToArray(), StringComparer.OrdinalIgnoreCase);
-        var resolved = Resolve(layout, available);
+        var resolved = Resolve(layout, AvailablePaths());
         SetLayout(resolved, DisplayConfig.Validate);
         return resolved;
+    }
+
+    private static Dictionary<string, DisplayPath[]> AvailablePaths()
+    {
+        var (paths, _) = DisplayConfig.Query(includeInactive: true);
+        return paths.Where(p => p.Available != 0)
+            .GroupBy(p => (p.TargetAdapter, p.TargetId))
+            .ToDictionary(g => DisplayConfig.Identify(g.First()).Key, g => g.ToArray(), StringComparer.OrdinalIgnoreCase);
     }
 
     // 再起動で変わるアダプター ID を、接続中のモニターのデバイスパスを基に引き直す。
     internal static DisplayLayout Resolve(DisplayLayout layout, IReadOnlyDictionary<string, DisplayPath[]> available)
     {
-        var modes = (DisplayMode[])layout.Modes.Clone();
+        var retained = Array.FindAll(layout.Displays, d => available.ContainsKey(d.Key));
+        if (retained.Length == 0)
+        {
+            throw new InvalidOperationException("このプリセットのディスプレイが1台も接続されていません。");
+        }
+
+        // 複製で共有するモードは1回だけ残し、配列の順番は変えない。
+        var used = retained.SelectMany(d => new[] { d.Path.SourceMode, d.Path.TargetMode, d.Path.DesktopMode })
+            .Where(i => i >= 0).Distinct().OrderBy(i => i).ToArray();
+        var modes = Array.ConvertAll(used, i => layout.Modes[i]);
         var displays = new List<DisplayInfo>();
-        foreach (var display in layout.Displays)
+        foreach (var display in retained)
         {
             var path = display.Path;
-            if (!available.TryGetValue(display.Key, out var candidates))
-            {
-                throw new InvalidOperationException($"「{display.Name}」が見つかりません。保存時と同じ端子に接続してください。");
-            }
-
+            path.Reindex(Array.IndexOf(used, path.SourceMode), Array.IndexOf(used, path.TargetMode),
+                Array.IndexOf(used, path.DesktopMode));
+            var candidates = available[display.Key];
             var index = Array.FindIndex(candidates, p => p.SourceId == path.SourceId);
             if (index < 0)
             {
@@ -77,6 +88,11 @@ internal sealed class WindowsDisplays : IDisplays
                 Scale = display.Scale,
                 Hdr = display.Hdr
             });
+        }
+
+        if (retained.Length < layout.Displays.Length)
+        {
+            LayoutPlacement.CloseGaps(modes, displays);
         }
 
         return new DisplayLayout(displays.ToArray(), modes);

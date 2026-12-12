@@ -35,6 +35,21 @@ internal struct DisplayPath
     internal readonly int SourceMode => (int)(IsVirtual ? SourceIndex >> IndexBits : SourceIndex);
     internal readonly int TargetMode => (int)(IsVirtual ? TargetIndex >> IndexBits : TargetIndex);
     internal readonly int DesktopMode => IsVirtual && (ushort)TargetIndex != ushort.MaxValue ? (ushort)TargetIndex : -1;
+
+    internal void Reindex(int source, int target, int desktop)
+    {
+        if (IsVirtual)
+        {
+            // SourceIndex の下位ビットは複製グループ。デスクトップ画像なしは 0xffff。
+            SourceIndex = ((uint)source << IndexBits) | (ushort)SourceIndex;
+            TargetIndex = ((uint)target << IndexBits) | (desktop < 0 ? ushort.MaxValue : (uint)desktop);
+        }
+        else
+        {
+            SourceIndex = (uint)source;
+            TargetIndex = (uint)target;
+        }
+    }
 }
 
 // DISPLAYCONFIG_MODE_INFO の共用体は信号タイミングと仮想デスクトップ領域も含めて保存する。

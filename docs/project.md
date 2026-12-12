@@ -24,6 +24,7 @@ Windows 11 向けの以下の仕様を 2026-12-12 に確認した。
 - [QueryDisplayConfig](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-querydisplayconfig) はアクティブ経路と全経路を区別し、仮想モードと仮想リフレッシュレートを扱う。
 - [DISPLAYCONFIG_SOURCE_DEVICE_NAME](https://learn.microsoft.com/windows/win32/api/wingdi/ns-wingdi-displayconfig_source_device_name) は表示元の GDI デバイス名を返す。物理ディスプレイごとの「識別」番号との一致は保証されていない。
 - [SetDisplayConfig](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setdisplayconfig) は指定した経路の事前検証、適用、OS への保存を指定できる。
+- [DISPLAYCONFIG_SOURCE_MODE](https://learn.microsoft.com/windows/win32/api/wingdi/ns-wingdi-displayconfig_source_mode) はメイン画面の原点と、表示領域を隙間や重なりなく配置する条件を定めている。
 - [Windows SDK のデバイス情報種別](https://learn.microsoft.com/windows/win32/api/wingdi/ne-wingdi-displayconfig_device_info_type) は HDR と広色域の変更要求を区別する。
 - 拡大率は [非公開の要求と相対値の実装例](https://github.com/lihas/windows-DPI-scaling-sample/blob/master/DPIHelper/DpiHelper.h) と [Windows の倍率モード](https://learn.microsoft.com/windows-hardware/manufacture/desktop/dpi-related-apis-and-registry-settings) を参照する。公開仕様による動作保証はない。
 
@@ -34,4 +35,4 @@ Windows 11 向けの以下の仕様を 2026-12-12 に確認した。
 
 画面テストには、物理ディスプレイのあるローカルデスクトップが必要。画面が表示され、実機の読み取りと事前検証が行われる。設定の変更要求はテストプロセス内だけに記録し、Windows に書き込まない。本番アプリにテストモードはない。
 
-実際の変更は、利用者が画面を一時的に変更できる環境で [使い方](../README.md#使い方) に沿い、異なる構成を二つ保存して往復し、Windows の設定と配置図を照合する。タスクトレイからも確認操作なしで確定することを確認する。DPI と HDR は対応するディスプレイで異なる値の再現と復元を確認する。
+実際の変更は、利用者が画面を一時的に変更できる環境で [使い方](../README.md#使い方) に沿い、異なる構成を二つ保存して往復し、Windows の設定と配置図を照合する。メイン画面や中間の画面を外したときは、残った画面の配置と適用台数を確認し、再接続後に同じプリセットで元の配置に戻ることを確認する。タスクトレイからも確認操作なしで確定することを確認する。DPI と HDR は対応するディスプレイで異なる値の再現と復元を確認する。

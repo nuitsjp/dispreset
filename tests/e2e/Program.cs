@@ -26,6 +26,7 @@ internal static class Program
         protected override void OnStartup(StartupEventArgs e)
         {
             var file = Path.Combine(Path.GetTempPath(), $"DisPreset-{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}.json");
+            var partialFile = Path.ChangeExtension(file, "partial.json");
             try
             {
                 var displays = new ValidationDisplays();
@@ -34,7 +35,8 @@ internal static class Program
                 window.UpdateLayout();
                 SaveScenario.Run(window, file);
                 SwitchScenario.Run(window, displays);
-                Console.WriteLine("2 件成功。Windows の構成を読み取り、SDC_VALIDATE で検証しました。");
+                PartialSwitchScenario.Run(partialFile);
+                Console.WriteLine("3 件成功。Windows の構成を読み取り、SDC_VALIDATE で検証しました。");
                 Shutdown(0);
             }
             catch (Exception error) when (error is Xunit.Sdk.XunitException or InvalidOperationException or IOException)
@@ -45,6 +47,7 @@ internal static class Program
             finally
             {
                 File.Delete(file);
+                File.Delete(partialFile);
             }
         }
     }
