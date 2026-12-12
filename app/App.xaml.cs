@@ -22,7 +22,9 @@ public partial class App : Application
         }
 
         var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DisPreset", "presets.json");
-        MainWindow = new MainWindow(new PresetStore(file), new WindowsDisplays());
-        MainWindow.Show();
+        var window = new MainWindow(new PresetStore(file), new WindowsDisplays());
+        MainWindow = window;
+        window.Show();
+        _ = window.StartUpdatesAsync(new GitHubUpdates());
     }
 }

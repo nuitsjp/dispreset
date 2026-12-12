@@ -12,10 +12,17 @@ internal interface IDisplays
 
 internal sealed class DisplaySwitch(IDisplays displays)
 {
-    internal void Run(DisplayLayout requested)
+    internal void Run(DisplayLayout requested) => Run(requested, automatic: false);
+
+    internal void Run(DisplayLayout requested, bool automatic)
     {
         var desired = displays.Prepare(requested);
         var previous = displays.Capture();
+        if (automatic && Array.Exists(previous.Displays, d => desired.Find(d.Key) == null))
+        {
+            throw new InvalidOperationException("別の画面が有効になったため、自動復元を中止しました。");
+        }
+
         DisplayLayout? beforeEffects = null;
         var committing = false;
         try

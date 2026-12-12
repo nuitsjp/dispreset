@@ -26,6 +26,18 @@ internal sealed class PresetStore(string file)
     private readonly DataContractJsonSerializer _serializer = new(typeof(Preset[]));
     internal IReadOnlyList<Preset> Items { get; private set; } = Array.Empty<Preset>();
 
+    private string RestoreFile => Path.ChangeExtension(file, "autorestore.json");
+
+    internal bool AutoRestoreEnabled
+    {
+        get => !File.Exists(RestoreFile) || File.ReadAllText(RestoreFile) == "true";
+        set
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllText(RestoreFile, value ? "true" : "false");
+        }
+    }
+
     internal void Load()
     {
         if (!File.Exists(file))

@@ -1,5 +1,5 @@
 #requires -Version 7.3
-param([switch]$Package)
+param([switch]$Package, [switch]$NoPhysicalDisplays, [string]$Version)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -10,9 +10,13 @@ try {
     dotnet restore DisPreset.slnx --locked-mode
     dotnet format whitespace DisPreset.slnx --verify-no-changes --no-restore
     dotnet xstyler -c Settings.XamlStyler -d app -r -l Minimal --passive
-    dotnet build DisPreset.slnx -c Release --no-restore
+    $properties = @()
+    if ($Version) { $properties += "-p:Version=$Version" }
+    dotnet build DisPreset.slnx -c Release --no-restore @properties
     & ./tests/unit/bin/Release/net481/DisPreset.UnitTests.exe
-    & ./tests/e2e/bin/Release/net481/DisPreset.E2eTests.exe
+    $options = @()
+    if ($NoPhysicalDisplays) { $options += '--no-physical-displays' }
+    & ./tests/e2e/bin/Release/net481/DisPreset.E2eTests.exe @options
 
     if ($Package) {
         New-Item -ItemType Directory -Path release -Force | Out-Null

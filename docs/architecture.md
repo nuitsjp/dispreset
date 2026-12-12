@@ -7,6 +7,9 @@ flowchart LR
   user["利用者"] --> app["DisPreset"]
   app <--> os["Windows のディスプレイ構成"]
   app <--> file["ユーザー別プリセットファイル"]
+  app --> gh["GitHub CLI"]
+  gh --> releases["GitHub Releases"]
+  app --> installer["ユーザー単位のインストーラー"]
 ```
 
 ## 2. コンテナ
@@ -17,6 +20,7 @@ flowchart LR
 ## 3. 実現パターン
 
 [UCP-1. 表示構成の操作](design/UCP-1.md) を、構成の取得、プリセットの管理と適用に使用する。
+[UCP-2. リリースと更新](design/UCP-2.md) を、配布版の作成、更新確認と利用者の同意後の更新に使用する。
 
 ## 4. 設計上の制約
 

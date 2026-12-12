@@ -20,6 +20,7 @@ internal sealed class TrayIcon : IDisposable
         _apply = apply;
         _exit = exit;
         _icon = new NotifyIcon { Text = "DisPreset", Icon = _image, ContextMenuStrip = Menu, Visible = true };
+        _icon.BalloonTipClicked += (_, _) => _open();
         _icon.MouseClick += (_, e) =>
         {
             if (e.Button == MouseButtons.Left)
@@ -27,6 +28,12 @@ internal sealed class TrayIcon : IDisposable
                 open();
             }
         };
+    }
+
+    internal void NotifyUpdate(string message)
+    {
+        const int timeoutMilliseconds = 10000;
+        _icon.ShowBalloonTip(timeoutMilliseconds, "DisPreset の更新", message + " クリックして更新を確認します。", ToolTipIcon.Info);
     }
 
     internal void Update(IReadOnlyList<Preset> presets)

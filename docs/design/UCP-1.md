@@ -7,6 +7,7 @@
 | 保存処理 | 名前と構成の読み書き | `app/PresetStore.cs`、`app/DisplayLayout.cs` |
 | 切り替え | 適用前の退避、検証後の自動確定、失敗時の復元 | `app/DisplaySwitch.cs` |
 | 画面が減ったときの配置 | メイン画面の決定と、離れた画面の移動 | `app/Windows/LayoutPlacement.cs` |
+| 自動復元 | 着脱通知の受信、復元対象の管理、手動変更の検出 | `app/Windows/MonitorNotifications.cs`、`app/AutoRestore.cs`、`app/View/MainWindow.Restore.cs` |
 | Windows 連携 | 画面の取得、出力経路の照合と適用、拡大率・HDR 操作 | `app/Windows/WindowsDisplays.cs`、`app/Windows/DisplayConfig.cs`、`app/Windows/DisplayEffects.cs` |
 
 ```mermaid
@@ -34,5 +35,7 @@ sequenceDiagram
 Windows の事前検証に失敗したら停止する。適用後は配置・向き・解像度・周波数を読み直して照合し、取得済みの拡大率と HDR に差があれば変更して再検証する。確定処理が成功した時点で完了する。
 
 適用中に失敗した場合は、一時適用で有効になった画面の拡大率と HDR を戻してから直前の構成を復元する。確定処理に進むまでは Windows の構成データベースを更新しない。復元にも失敗した場合は手動確認を促す。
+
+自動復元がオンなら、適用成功時にそのプリセット、適用後の表示設定、無効な画面を含む接続中のデバイスパスを記憶する。着脱通知と表示設定の変更通知が2秒間途切れたら、最新の接続状態を確認する。対象画面の増減時に同じ切り替え処理を呼ぶ。対象外の有効な画面があれば保留し、適用直前にも確認する。接続が同じまま表示設定だけが変わった場合は復元対象を解除する。対象の名前変更には追従し、上書き・削除・オフ・終了で対象を解除する。
 
 本体は `App` で `WindowsDisplays` を渡す。画面テストでは `IDisplays` の書き込みを記録に置き換える。

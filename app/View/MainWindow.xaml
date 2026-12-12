@@ -77,6 +77,18 @@
           <Border Height="1"
                   Margin="8,0,8,10"
                   Background="{StaticResource Line}" />
+          <CheckBox x:Name="RestoreEnabled"
+                    Margin="14,8,0,0"
+                    VerticalContentAlignment="Center"
+                    Click="RestoreClick"
+                    Content="接続変更時に自動復元"
+                    FontSize="13"
+                    ToolTip="最後に適用したプリセットを、接続中の画面に合わせて復元します。" />
+          <TextBlock x:Name="RestoreTarget"
+                     Margin="34,4,8,12"
+                     FontSize="12"
+                     Foreground="{StaticResource Muted}"
+                     TextTrimming="CharacterEllipsis" />
           <Button Click="SettingsClick"
                   Foreground="{StaticResource Muted}"
                   Style="{StaticResource Flat}">
@@ -157,46 +169,75 @@
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
-      <DockPanel Margin="0,24,0,20">
-        <Button x:Name="Refresh"
-                Padding="10,8"
-                VerticalAlignment="Center"
-                AutomationProperties.Name="再取得"
-                Click="RefreshClick"
-                DockPanel.Dock="Right"
-                ToolTip="現在の構成を再取得">
-          <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" />
-        </Button>
-        <Button x:Name="More"
-                Padding="10,8"
-                VerticalAlignment="Center"
-                AutomationProperties.Name="プリセットを管理"
-                Click="MoreClick"
-                DockPanel.Dock="Right"
-                ToolTip="プリセットを管理">
-          <TextBlock Style="{StaticResource Glyph}" Text="&#xE712;" />
-          <Button.ContextMenu>
-            <ContextMenu>
-              <MenuItem Click="RenameClick" Header="名前を変更" />
-              <MenuItem Click="ReplaceClick" Header="現在の構成で上書き" />
-              <Separator />
-              <MenuItem Click="DeleteClick"
-                        Foreground="#B72537"
-                        Header="削除" />
-            </ContextMenu>
-          </Button.ContextMenu>
-        </Button>
-        <StackPanel Margin="0,0,12,0">
-          <TextBlock x:Name="Heading"
-                     FontSize="24"
-                     FontWeight="SemiBold"
-                     TextTrimming="CharacterEllipsis" />
-          <TextBlock x:Name="Subtitle"
-                     Margin="0,4,0,0"
-                     FontSize="13"
-                     Foreground="{StaticResource Muted}" />
-        </StackPanel>
-      </DockPanel>
+      <StackPanel>
+        <Border x:Name="UpdateBanner"
+                Margin="0,16,0,0"
+                Padding="12,8"
+                Background="{StaticResource Selected}"
+                CornerRadius="8"
+                Visibility="Collapsed">
+          <DockPanel>
+            <Button x:Name="InstallUpdate"
+                    Click="InstallUpdateClick"
+                    Content="更新して再起動"
+                    DockPanel.Dock="Right"
+                    FontSize="13"
+                    Style="{StaticResource Primary}" />
+            <Button x:Name="Later"
+                    Margin="0,0,6,0"
+                    Click="LaterClick"
+                    Content="後で"
+                    DockPanel.Dock="Right"
+                    FontSize="13"
+                    Style="{StaticResource Flat}" />
+            <TextBlock x:Name="UpdateNotice"
+                       Margin="0,0,8,0"
+                       VerticalAlignment="Center"
+                       FontSize="13"
+                       TextWrapping="Wrap" />
+          </DockPanel>
+        </Border>
+        <DockPanel Margin="0,24,0,20">
+          <Button x:Name="Refresh"
+                  Padding="10,8"
+                  VerticalAlignment="Center"
+                  AutomationProperties.Name="再取得"
+                  Click="RefreshClick"
+                  DockPanel.Dock="Right"
+                  ToolTip="現在の構成を再取得">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" />
+          </Button>
+          <Button x:Name="More"
+                  Padding="10,8"
+                  VerticalAlignment="Center"
+                  AutomationProperties.Name="プリセットを管理"
+                  Click="MoreClick"
+                  DockPanel.Dock="Right"
+                  ToolTip="プリセットを管理">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE712;" />
+            <Button.ContextMenu>
+              <ContextMenu>
+                <MenuItem Click="RenameClick" Header="名前を変更" />
+                <MenuItem Click="ReplaceClick" Header="現在の構成で上書き" />
+                <Separator />
+                <MenuItem Click="DeleteClick"
+                          Foreground="#B72537"
+                          Header="削除" />
+              </ContextMenu>
+            </Button.ContextMenu>
+          </Button>
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock x:Name="Heading"
+                       FontSize="24"
+                       FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="Subtitle"
+                       Margin="0,4,0,0"
+                       FontSize="13"
+                       Foreground="{StaticResource Muted}" />
+          </StackPanel>
+        </DockPanel>
+      </StackPanel>
       <Border Grid.Row="1"
               Background="#F0F4FA"
               CornerRadius="14">

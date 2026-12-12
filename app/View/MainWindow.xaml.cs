@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Xml;
+using DisPreset.Windows;
 using Microsoft.Win32;
 
 namespace DisPreset.View;
@@ -25,11 +26,16 @@ public partial class MainWindow : Window
     private bool _busy;
     private bool _exit;
 
-    internal MainWindow(PresetStore store, IDisplays displays)
+    internal MainWindow(PresetStore store, IDisplays displays) : this(store, displays, WindowsDisplays.ConnectedKeys)
+    {
+    }
+
+    internal MainWindow(PresetStore store, IDisplays displays, Func<string[]> connectedKeys)
     {
         InitializeComponent();
         _store = store;
         _displays = displays;
+        _connectedKeys = connectedKeys;
         Tray = new TrayIcon(Open, Apply, Exit);
         Loaded += Start;
         SystemEvents.DisplaySettingsChanged += DisplayChanged;
@@ -47,17 +53,12 @@ public partial class MainWindow : Window
         });
         UpdateList(null);
         RefreshCurrent();
+        StartRestore();
     }
 
     private void DisplayChanged(object? sender, EventArgs e)
     {
-        Dispatcher.InvokeAsync(() =>
-        {
-            if (!_busy && IsVisible)
-            {
-                RefreshCurrent();
-            }
-        });
+        Dispatcher.InvokeAsync(() => QueueChange(false));
     }
 
     private void Open()
@@ -103,6 +104,9 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         SystemEvents.DisplaySettingsChanged -= DisplayChanged;
+        _changes.Stop();
+        _notifications?.Dispose();
+        _updates.Stop();
         Tray.Dispose();
         base.OnClosed(e);
     }
@@ -220,18 +224,23 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Apply(Preset preset)
+    private void Apply(Preset preset) => Run(() => ApplyPreset(preset, automatic: false));
+
+    private void ApplyPreset(Preset preset, bool automatic)
     {
-        Run(() =>
+        new DisplaySwitch(_displays).Run(preset.Layout, automatic);
+        Presets.SelectedItem = null;
+        _current = _displays.Capture();
+        if (RestoreEnabled.IsChecked == true)
         {
-            new DisplaySwitch(_displays).Run(preset.Layout);
-            Presets.SelectedItem = null;
-            _current = _displays.Capture();
-            Render();
-            Status.Text = _current.Displays.Length < preset.Layout.Displays.Length
-                ? $"「{preset.Name}」を接続中の {_current.Displays.Length} 台に適用しました。"
-                : $"「{preset.Name}」を適用しました。";
-        });
+            _restore.Track(preset, _current, _connectedKeys());
+            RenderRestore();
+        }
+
+        Render();
+        Status.Text = _current.Displays.Length < preset.Layout.Displays.Length
+            ? $"「{preset.Name}」を接続中の {_current.Displays.Length} 台に適用しました。"
+            : $"「{preset.Name}」を適用しました。";
     }
 
     private void RenameClick(object sender, RoutedEventArgs e) => EditName(Selected);
@@ -254,6 +263,12 @@ public partial class MainWindow : Window
             { Owner = this };
             if (dialog.ShowDialog() == true)
             {
+                if (previous != null && saved != null)
+                {
+                    _restore.Rename(previous, saved);
+                    RenderRestore();
+                }
+
                 UpdateList(saved);
                 Status.Text = "プリセットを保存しました。";
             }
@@ -271,6 +286,8 @@ public partial class MainWindow : Window
                     var current = _displays.Capture();
                     var saved = new Preset(preset.Name, current);
                     _store.Put(saved, preset);
+                    _restore.Forget(preset);
+                    RenderRestore();
                     _current = current;
                     UpdateList(saved);
                     Status.Text = "現在の構成で上書きしました。";
@@ -288,6 +305,8 @@ public partial class MainWindow : Window
                 if (Confirm($"「{preset.Name}」を削除しますか？"))
                 {
                     _store.Remove(preset);
+                    _restore.Forget(preset);
+                    RenderRestore();
                     UpdateList(null);
                     _current = _displays.Capture();
                     Render();

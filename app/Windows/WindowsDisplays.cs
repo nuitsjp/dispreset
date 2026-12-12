@@ -41,6 +41,8 @@ internal sealed class WindowsDisplays : IDisplays
             .ToDictionary(g => DisplayConfig.Identify(g.First()).Key, g => g.ToArray(), StringComparer.OrdinalIgnoreCase);
     }
 
+    internal static string[] ConnectedKeys() => AvailablePaths().Keys.ToArray();
+
     // 再起動で変わるアダプター ID を、接続中のモニターのデバイスパスを基に引き直す。
     internal static DisplayLayout Resolve(DisplayLayout layout, IReadOnlyDictionary<string, DisplayPath[]> available)
     {

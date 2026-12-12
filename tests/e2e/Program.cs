@@ -14,29 +14,42 @@ namespace DisPreset.E2eTests;
 internal static class Program
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         var app = new TestApp();
         app.Resources.Source = new Uri("/DisPreset;component/View/Styles.xaml", UriKind.Relative);
+        app.NoPhysicalDisplays = args.Contains("--no-physical-displays", StringComparer.Ordinal);
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         return app.Run();
     }
 
     private sealed class TestApp : Application
     {
-        protected override void OnStartup(StartupEventArgs e)
+        internal bool NoPhysicalDisplays { get; set; }
+
+        protected override async void OnStartup(StartupEventArgs e)
         {
             var file = Path.Combine(Path.GetTempPath(), $"DisPreset-{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}.json");
             var partialFile = Path.ChangeExtension(file, "partial.json");
+            var restoreFile = Path.ChangeExtension(file, "restore.json");
+            var updateFile = Path.ChangeExtension(file, "update.json");
             try
             {
-                var displays = new ValidationDisplays();
-                var window = new MainWindow(new PresetStore(file), displays) { ShowActivated = false };
-                window.Show();
-                window.UpdateLayout();
-                SaveScenario.Run(window, file);
-                SwitchScenario.Run(window, displays);
-                PartialSwitchScenario.Run(partialFile);
-                Console.WriteLine("3 件成功。Windows の構成を読み取り、SDC_VALIDATE で検証しました。");
+                if (!NoPhysicalDisplays)
+                {
+                    var displays = new ValidationDisplays();
+                    var window = new MainWindow(new PresetStore(file), displays) { ShowActivated = false };
+                    window.Show();
+                    window.UpdateLayout();
+                    SaveScenario.Run(window, file);
+                    SwitchScenario.Run(window, displays);
+                    PartialSwitchScenario.Run(partialFile);
+                    Console.WriteLine("実機 3 件成功。Windows の構成を読み取り、SDC_VALIDATE で検証しました。");
+                }
+
+                RestoreScenario.Run(restoreFile);
+                await UpdateScenario.RunAsync(updateFile);
+                Console.WriteLine("接続変更と更新の画面テスト 2 件成功。");
                 Shutdown(0);
             }
             catch (Exception error) when (error is Xunit.Sdk.XunitException or InvalidOperationException or IOException)
@@ -48,6 +61,9 @@ internal static class Program
             {
                 File.Delete(file);
                 File.Delete(partialFile);
+                File.Delete(restoreFile);
+                File.Delete(Path.ChangeExtension(restoreFile, "autorestore.json"));
+                File.Delete(updateFile);
             }
         }
     }
