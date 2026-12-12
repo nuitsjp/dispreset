@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="app/DisPreset.csproj" />
+  <Project Path="analyzers/ArchitectureAnalyzer/ArchitectureAnalyzer.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/unit/DisPreset.UnitTests.csproj" />
+    <Project Path="tests/integration/DisPreset.IntegrationTests.csproj" />
+    <Project Path="tests/e2e/DisPreset.E2eTests.csproj" />
+  </Folder>
+</Solution>
