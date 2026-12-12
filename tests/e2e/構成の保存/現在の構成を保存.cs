@@ -35,9 +35,12 @@ internal static class SaveScenario
         reader.Load();
         var saved = Assert.Single(reader.Items);
         Assert.Equal(name, saved.Name);
-        Assert.Equal(original.Select(d => (d.Key, d.X, d.Y, d.Details)),
-            saved.Layout.Displays.Select(d => (d.Key, d.X, d.Y, d.Details)));
-        var validated = new WindowsDisplays().Prepare(saved.Layout);
+        var windows = new WindowsDisplays();
+        var preview = saved.Layout.PreviewDisplays(windows.Capture());
+        Assert.Equal(original.Select(d => (d.Key, d.Number, d.X, d.Y, d.Details)),
+            preview.Select(d => (d.Key, d.Number, d.X, d.Y, d.Details)));
+        Assert.Equal(original.Select(d => d.NumberLabel), window.Displays.Items.Cast<DisplayInfo>().Select(d => d.NumberLabel));
+        var validated = windows.Prepare(saved.Layout);
         Assert.True(saved.Layout.Matches(validated));
         Console.WriteLine($"保存・再読込 OK ({saved.Layout.Summary})");
     }

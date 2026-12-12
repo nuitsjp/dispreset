@@ -70,7 +70,7 @@ public sealed class LayoutPreview : FrameworkElement
             var corner = Math.Min(9, Math.Min(rect.Width, rect.Height) / 4);
             drawingContext.DrawRoundedRectangle(primary ? _primarySurface : _secondarySurface, null, rect, corner, corner);
 
-            var numbers = string.Join(" | ", group.Select(display => display.Number).OrderBy(number => number));
+            var numbers = string.Join(" | ", group.Select(display => display.NumberLabel).Distinct());
             DrawLabel(drawingContext, rect, numbers, primary, source.Size, pixelsPerDip);
         }
     }

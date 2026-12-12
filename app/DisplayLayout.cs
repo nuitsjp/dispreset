@@ -18,7 +18,8 @@ public sealed class DisplayInfo
 
     internal DisplayMode Source { get; set; }
     internal DisplayMode Target { get; set; }
-    public int Number { get; internal set; }
+    internal int? Number { get; set; }
+    public string NumberLabel => Number?.ToString(CultureInfo.CurrentCulture) ?? "—";
     internal int X => Source.X;
     internal int Y => Source.Y;
     internal int Width => Source.Width;
@@ -91,9 +92,9 @@ public sealed class DisplayLayout
             throw new InvalidDataException("画面構成のデータがありません。");
         }
 
-        for (var i = 0; i < Displays.Length; i++)
+        foreach (var display in Displays)
         {
-            InitializeDisplay(Displays[i], i + 1);
+            InitializeDisplay(display);
         }
 
         if (!Array.Exists(Displays, d => d.Primary) ||
@@ -103,7 +104,7 @@ public sealed class DisplayLayout
         }
     }
 
-    private void InitializeDisplay(DisplayInfo display, int number)
+    private void InitializeDisplay(DisplayInfo display)
     {
         const uint source = 1;
         const uint target = 2;
@@ -114,7 +115,6 @@ public sealed class DisplayLayout
         }
 
         var path = display.Path;
-        display.Number = number;
         display.Source = Mode(path.SourceMode, source, path.SourceAdapter, path.SourceId);
         display.Target = Mode(path.TargetMode, target, path.TargetAdapter, path.TargetId);
         if (path.DesktopMode >= 0)
@@ -139,6 +139,17 @@ public sealed class DisplayLayout
     }
 
     internal DisplayInfo? Find(string key) => Array.Find(Displays, d => string.Equals(d.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    internal DisplayInfo[] PreviewDisplays(DisplayLayout? current)
+    {
+        // Windows の経路順は適用時の優先順位。表示用の並び替えでは変更しない。
+        foreach (var display in Displays)
+        {
+            display.Number = current?.Find(display.Key)?.Number;
+        }
+
+        return Displays.OrderBy(d => d.Number ?? int.MaxValue).ToArray();
+    }
 
     internal bool Matches(DisplayLayout current) =>
         Displays.Length == current.Displays.Length && Array.TrueForAll(Displays, d => current.Find(d.Key) is { } actual && d.Matches(actual));

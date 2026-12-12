@@ -7,6 +7,43 @@ namespace DisPreset.UnitTests;
 
 public sealed class WindowsDisplaysTests
 {
+    [Theory]
+    [InlineData(@"\\.\DISPLAY2", 2)]
+    [InlineData(@"\\.\DISPLAY12", 12)]
+    [InlineData(@"\\.\DISPLAY0", null)]
+    [InlineData(@"\\.\DISPLAY1\Monitor0", null)]
+    [InlineData("Unknown", null)]
+    public void ReadsWindowsDisplayNumberFromGdiDeviceName(string name, int? expected)
+    {
+        Assert.Equal(expected, DisplayConfig.ParseNumber(name));
+    }
+
+    [Fact]
+    public void ShowsTheConnectedDisplayNumberWithoutRenumberingTheStoredPaths()
+    {
+        var saved = TestLayout.Single(1_920);
+        var current = TestLayout.Single(2_560);
+        current.Displays[0].Number = 3;
+        var display = Assert.Single(saved.PreviewDisplays(current));
+        Assert.Equal("3", display.NumberLabel);
+        Assert.Equal(1_920, display.Width);
+        Assert.Equal("—", Assert.Single(saved.PreviewDisplays(null)).NumberLabel);
+    }
+
+    [Fact]
+    public void AnExtraConnectedScreenIsNotAddedToThePreset()
+    {
+        var saved = TestLayout.Single(1_920);
+        var available = new Dictionary<string, DisplayPath[]>
+        {
+            [TestLayout.MonitorKey] = [saved.Displays[0].Path],
+            ["extra"] = [new DisplayPath { SourceId = 1, TargetId = 3 }]
+        };
+
+        var resolved = WindowsDisplays.Resolve(saved, available);
+        Assert.Equal(TestLayout.MonitorKey, Assert.Single(resolved.Displays).Key);
+    }
+
     [Fact]
     public void DistinguishesPhysicalRefreshRatesAtTheSameDesktopFrequency()
     {

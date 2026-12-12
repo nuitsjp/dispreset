@@ -12,7 +12,7 @@ internal interface IDisplays
 
 internal sealed class DisplaySwitch(IDisplays displays)
 {
-    internal bool Run(DisplayLayout requested, Func<bool> confirm)
+    internal void Run(DisplayLayout requested)
     {
         var desired = displays.Prepare(requested);
         var previous = displays.Capture();
@@ -22,22 +22,15 @@ internal sealed class DisplaySwitch(IDisplays displays)
         {
             beforeEffects = displays.Apply(desired, persist: false);
             displays.SetEffects(desired, beforeEffects);
-            if (confirm())
-            {
-                committing = true;
-                var active = displays.Apply(desired, persist: true);
-                displays.SetEffects(desired, active);
-                return true;
-            }
+            committing = true;
+            var active = displays.Apply(desired, persist: true);
+            displays.SetEffects(desired, active);
         }
         catch (Exception error)
         {
             Restore(previous, beforeEffects, committing, error.Message);
             throw new InvalidOperationException($"直前の構成に戻しました。{error.Message}", error);
         }
-
-        Restore(previous, beforeEffects, false, "変更が確定されませんでした。");
-        return false;
     }
 
     private void Restore(DisplayLayout previous, DisplayLayout? beforeEffects, bool committing, string reason)

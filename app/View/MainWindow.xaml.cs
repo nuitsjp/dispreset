@@ -53,7 +53,7 @@ public partial class MainWindow : Window
     {
         Dispatcher.InvokeAsync(() =>
         {
-            if (!_busy && IsVisible && Selected == null)
+            if (!_busy && IsVisible)
             {
                 RefreshCurrent();
             }
@@ -138,7 +138,7 @@ public partial class MainWindow : Window
         Heading.Text = preset?.Name ?? "現在の構成";
         Heading.ToolTip = Heading.Text;
         Subtitle.Text = layout?.Summary ?? "構成を取得できません。再取得してください。";
-        var displays = layout?.Displays ?? Array.Empty<DisplayInfo>();
+        var displays = layout?.PreviewDisplays(_current) ?? Array.Empty<DisplayInfo>();
         Preview.Show(displays);
         Displays.ItemsSource = displays;
         Action.IsEnabled = layout != null && _loaded;
@@ -151,7 +151,7 @@ public partial class MainWindow : Window
         More.Visibility = current ? Visibility.Collapsed : Visibility.Visible;
         Refresh.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
         Action.Content = current ? "現在の構成を保存" : "この構成を適用";
-        Status.Text = current ? "閉じてもタスクトレイに常駐します。" : $"適用後 {KeepDialog.Duration} 秒以内に変更を確定してください。";
+        Status.Text = current ? "閉じてもタスクトレイに常駐します。" : "この構成に含まれない画面は無効になります。";
         if (!_loaded)
         {
             Status.Text = "保存データを読み込めないため、保存を停止しています。";
@@ -195,11 +195,11 @@ public partial class MainWindow : Window
     {
         Run(() =>
         {
-            var kept = new DisplaySwitch(_displays).Run(preset.Layout, () => new KeepDialog().Ask());
+            new DisplaySwitch(_displays).Run(preset.Layout);
             Presets.SelectedItem = null;
             _current = _displays.Capture();
             Render();
-            Status.Text = kept ? $"「{preset.Name}」を適用しました。" : "直前の構成に戻しました。";
+            Status.Text = $"「{preset.Name}」を適用しました。";
         });
     }
 

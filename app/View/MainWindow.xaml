@@ -233,7 +233,7 @@
                              VerticalAlignment="Center"
                              FontWeight="SemiBold"
                              Foreground="White"
-                             Text="{Binding Number}" />
+                             Text="{Binding NumberLabel}" />
                 </Border>
                 <StackPanel Grid.Column="1">
                   <DockPanel>

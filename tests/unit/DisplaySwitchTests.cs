@@ -9,21 +9,21 @@ public sealed class DisplaySwitchTests
     private readonly DisplayLayout _requested = TestLayout.Single(2_560);
     private readonly TestDisplays _displays = new(TestLayout.Single(1_920), TestLayout.Single(2_560));
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void AppliesTemporarilyAndSavesOnlyTheConfirmedLayout(bool confirmed)
+    [Fact]
+    public void AppliesTemporarilyAndPersistsAfterSettingEffects()
     {
-        var result = new DisplaySwitch(_displays).Run(_requested, () =>
+        _displays.OnApply = (_, persist) =>
         {
-            Assert.Equal((_displays.Prepared, false), Assert.Single(_displays.Applications));
-            return confirmed;
-        });
+            if (persist)
+            {
+                Assert.Same(_displays.Prepared, Assert.Single(_displays.Effects));
+            }
+        };
 
-        Assert.Equal(confirmed, result);
-        Assert.Equal(
-            [(_displays.Prepared, false), (confirmed ? _displays.Prepared : _displays.Previous, confirmed)],
-            _displays.Applications);
+        new DisplaySwitch(_displays).Run(_requested);
+
+        Assert.Equal([(_displays.Prepared, false), (_displays.Prepared, true)], _displays.Applications);
+        Assert.Equal([_displays.Prepared, _displays.Prepared], _displays.Effects);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class DisplaySwitchTests
         var failure = new InvalidOperationException("要求されたディスプレイが未接続");
         _displays.PreparationFailure = failure;
 
-        var error = Assert.Throws<InvalidOperationException>(() => new DisplaySwitch(_displays).Run(_requested, ConfirmNever));
+        var error = Assert.Throws<InvalidOperationException>(() => new DisplaySwitch(_displays).Run(_requested));
 
         Assert.Same(failure, error);
         Assert.Empty(_displays.Applications);
@@ -41,23 +41,22 @@ public sealed class DisplaySwitchTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void FailedApplicationRestoresAndSavesThePreviousLayout(bool afterConfirmation)
+    public void FailedApplicationRestoresThePreviousLayoutAndPersistsItIfCommitStarted(bool committing)
     {
         var failure = new InvalidOperationException("構成の適用に失敗");
         _displays.OnApply = (layout, persist) =>
         {
-            if (layout == _displays.Prepared && persist == afterConfirmation)
+            if (layout == _displays.Prepared && persist == committing)
             {
                 throw failure;
             }
         };
 
-        var error = Assert.Throws<InvalidOperationException>(() =>
-            new DisplaySwitch(_displays).Run(_requested, afterConfirmation ? () => true : ConfirmNever));
+        var error = Assert.Throws<InvalidOperationException>(() => new DisplaySwitch(_displays).Run(_requested));
 
         Assert.Same(failure, error.InnerException);
         Assert.Contains("直前の構成に戻しました", error.Message, StringComparison.Ordinal);
-        Assert.Equal((_displays.Previous, afterConfirmation), _displays.Applications[_displays.Applications.Count - 1]);
+        Assert.Equal((_displays.Previous, committing), _displays.Applications[_displays.Applications.Count - 1]);
     }
 
     [Fact]
@@ -70,21 +69,33 @@ public sealed class DisplaySwitchTests
             {
                 throw failure;
             }
+
+            throw new InvalidOperationException("構成の適用に失敗");
         };
 
-        var error = Assert.Throws<InvalidOperationException>(() => new DisplaySwitch(_displays).Run(_requested, () => false));
+        var error = Assert.Throws<InvalidOperationException>(() => new DisplaySwitch(_displays).Run(_requested));
 
         Assert.Same(failure, error.InnerException);
         Assert.Contains("直前の構成を復元できませんでした", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void CancelRestoresTemporaryMonitorSettingsBeforeRestoringPreviousEffects()
+    public void FailedEffectsRestoreTemporaryMonitorSettingsBeforeRestoringPreviousEffects()
     {
-        new DisplaySwitch(_displays).Run(_requested, () => false);
+        var failure = new InvalidOperationException("HDR を適用できませんでした");
+        _displays.OnEffects = layout =>
+        {
+            if (layout == _displays.Prepared)
+            {
+                throw failure;
+            }
+        };
 
+        var error = Assert.Throws<InvalidOperationException>(() => new DisplaySwitch(_displays).Run(_requested));
+
+        Assert.Same(failure, error.InnerException);
         Assert.Equal([_displays.Prepared, _displays.BeforeEffects, _displays.Previous], _displays.Effects);
-        Assert.All(_displays.Applications, call => Assert.False(call.Persist));
+        Assert.Equal([(_displays.Prepared, false), (_displays.Previous, false)], _displays.Applications);
     }
 
     [Fact]
@@ -92,20 +103,18 @@ public sealed class DisplaySwitchTests
     {
         _displays.OnEffects = layout =>
         {
-            if (layout == _displays.BeforeEffects)
+            if (layout != _displays.Previous)
             {
                 throw new InvalidOperationException("出力が切断されました");
             }
         };
 
-        var error = Assert.Throws<InvalidOperationException>(() => new DisplaySwitch(_displays).Run(_requested, () => false));
+        var error = Assert.Throws<InvalidOperationException>(() => new DisplaySwitch(_displays).Run(_requested));
 
         Assert.Contains("復元できません", error.Message, StringComparison.Ordinal);
         Assert.Equal((_displays.Previous, false), _displays.Applications[1]);
         Assert.Same(_displays.Previous, _displays.Effects[2]);
     }
-
-    private static bool ConfirmNever() => throw new InvalidOperationException("確認が呼ばれました。");
 
     private sealed class TestDisplays(DisplayLayout previous, DisplayLayout prepared) : IDisplays
     {

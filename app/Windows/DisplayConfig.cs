@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 
@@ -108,6 +109,26 @@ internal static class DisplayConfig
         return (target.DevicePath, target.Name);
     }
 
+    internal static int? ReadNumber(DisplayPath path)
+    {
+        var source = new SourceName
+        {
+            Type = 1,
+            Size = Marshal.SizeOf<SourceName>(),
+            Adapter = path.SourceAdapter,
+            Id = path.SourceId
+        };
+        return DisplayConfigGetDeviceInfo(ref source) == 0 ? ParseNumber(source.Name) : null;
+    }
+
+    internal static int? ParseNumber(string name)
+    {
+        const string prefix = @"\\.\DISPLAY";
+        return name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+            int.TryParse(name.Substring(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var number) &&
+            number > 0 ? number : null;
+    }
+
     internal static void Set(DisplayPath[] paths, DisplayMode[] modes, uint operation)
     {
         var result = SetDisplayConfig(paths.Length, paths, modes.Length, modes, SuppliedConfiguration | operation);
@@ -124,6 +145,16 @@ internal static class DisplayConfig
 
     private static InvalidOperationException Failure(int code, string action) =>
         new($"{action}に失敗しました。{new Win32Exception(code).Message} (Windows エラー {code})");
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4, CharSet = CharSet.Unicode)]
+    private struct SourceName
+    {
+        internal int Type;
+        internal int Size;
+        internal long Adapter;
+        internal uint Id;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] internal string Name;
+    }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4, CharSet = CharSet.Unicode)]
     private struct TargetName
@@ -150,6 +181,9 @@ internal static class DisplayConfig
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern int DisplayConfigGetDeviceInfo(ref TargetName target);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int DisplayConfigGetDeviceInfo(ref SourceName source);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern int SetDisplayConfig(int count, [In] DisplayPath[] paths,

@@ -34,8 +34,7 @@ internal static class Program
                 window.UpdateLayout();
                 SaveScenario.Run(window, file);
                 SwitchScenario.Run(window, displays);
-                TimeoutScenario.Run(window, displays);
-                Console.WriteLine("3 件成功。Windows の構成を読み取り、SDC_VALIDATE で検証しました。");
+                Console.WriteLine("2 件成功。Windows の構成を読み取り、SDC_VALIDATE で検証しました。");
                 Shutdown(0);
             }
             catch (Exception error) when (error is Xunit.Sdk.XunitException or InvalidOperationException or IOException)
@@ -64,18 +63,8 @@ internal sealed class ValidationDisplays : IDisplays
 {
     private readonly WindowsDisplays _windows = new();
     internal List<(DisplayLayout Layout, bool Persist)> Calls { get; } = [];
-    internal DisplayLayout? Before { get; private set; }
 
-    public DisplayLayout Capture()
-    {
-        var current = _windows.Capture();
-        if (Calls.Count == 0)
-        {
-            Before = current;
-        }
-
-        return current;
-    }
+    public DisplayLayout Capture() => _windows.Capture();
 
     public DisplayLayout Prepare(DisplayLayout layout) => _windows.Prepare(layout);
 

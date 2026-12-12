@@ -18,6 +18,7 @@ internal sealed class WindowsDisplays : IDisplays
         return new DisplayInfo
         {
             Key = key,
+            Number = DisplayConfig.ReadNumber(path),
             Name = string.IsNullOrWhiteSpace(name) ? "ディスプレイ" : name,
             Path = path,
             Scale = DisplayEffects.ReadScale(path.SourceAdapter, path.SourceId),
