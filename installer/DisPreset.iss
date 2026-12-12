@@ -57,15 +57,23 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Command: String;
 begin
-  if CurUninstallStep = usPostUninstall then
+  if CurUninstallStep <> usPostUninstall then
+    Exit;
+
+  if not RegQueryStringValue(HKCU, SignInRunKey, SignInRunValue, Command) then
   begin
-    if RegQueryStringValue(HKCU, SignInRunKey, SignInRunValue, Command) and
-       (CompareText(Command, '"' + ExpandConstant('{app}\DisPreset.exe') + '" --tray') = 0) then
-    begin
-      if not RegDeleteValue(HKCU, SignInRunKey, SignInRunValue) then
-        Log('Could not remove the DisPreset sign-in startup entry.');
-    end;
+    Log('No DisPreset sign-in startup entry found.');
+    Exit;
   end;
+  if CompareText(Command, '"' + ExpandConstant('{app}\DisPreset.exe') + '" --tray') <> 0 then
+  begin
+    Log('Kept the DisPreset sign-in startup entry for a different command.');
+    Exit;
+  end;
+  if RegDeleteValue(HKCU, SignInRunKey, SignInRunValue) then
+    Log('Removed the DisPreset sign-in startup entry.')
+  else
+    Log('Could not remove the DisPreset sign-in startup entry.');
 end;
 
 function InitializeSetup: Boolean;

@@ -150,6 +150,7 @@ finally {
         if (Test-Path -LiteralPath $uninstaller) {
             Confirm-Setup (Start-Setup $uninstaller $silent $uninstallLog) $uninstallLog
             if ($startupRegistered -and $runKey.GetValueNames() -contains $startupValue) {
+                Get-Content -LiteralPath $uninstallLog | Write-Host
                 throw 'アンインストール後にサインイン時の自動起動設定が残っています。'
             }
         }
