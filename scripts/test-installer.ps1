@@ -45,8 +45,8 @@ if ($existingRunKey) {
     }
 }
 
-function Start-Setup([string]$File, [string[]]$Options, [string]$Log) {
-    Start-Process -FilePath $File -ArgumentList ($Options + "/LOG=`"$Log`"") -PassThru -WindowStyle Hidden
+function Start-Setup([string]$File, [string[]]$Options, [string]$Log, [switch]$WaitForChildren) {
+    Start-Process -FilePath $File -ArgumentList ($Options + "/LOG=`"$Log`"") -PassThru -WindowStyle Hidden -Wait:$WaitForChildren
 }
 
 function Confirm-Setup([Diagnostics.Process]$Process, [string]$Log) {
@@ -148,7 +148,8 @@ finally {
             $_.WaitForExit()
         }
         if (Test-Path -LiteralPath $uninstaller) {
-            Confirm-Setup (Start-Setup $uninstaller $silent $uninstallLog) $uninstallLog
+            # Inno Setup の親が終了しても、子プロセスが自動起動設定の削除を続けている。
+            Confirm-Setup (Start-Setup $uninstaller $silent $uninstallLog -WaitForChildren) $uninstallLog
             if ($startupRegistered -and $runKey.GetValueNames() -contains $startupValue) {
                 Get-Content -LiteralPath $uninstallLog | Write-Host
                 throw 'アンインストール後にサインイン時の自動起動設定が残っています。'
